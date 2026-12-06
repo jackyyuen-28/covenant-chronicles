@@ -883,5 +883,196 @@ const BIBLE_QUIZ_BANK = [
     ans: 1,
     exp: "《啟示錄》12:11：「弟兄勝過牠，是因羔羊的血和自己所見證的道；他們雖至於死，也不愛惜性命。」",
     expEn: "Rev 12:11: They triumphed over him by the blood of the Lamb and by the word of their testimony."
+  },
+  {
+    q: "《路加福音》7:11-17 中，主耶穌在哪一座城的城門憐憫寡婦，按著槓說「少年人，我吩咐你，起來」？",
+    qEn: "In Luke 7:11-17, at the gate of which town did Jesus raise the widow's only son?",
+    opts: ["A. 耶利哥 Jericho", "B. 拿因 Nain", "C. 伯利恆 Bethlehem", "D. 推羅 Tyre"],
+    optsEn: ["A. Jericho", "B. Nain", "C. Bethlehem", "D. Tyre"],
+    ans: 1,
+    exp: "《路加福音》7:11,14：「耶穌往一座城去，這城名叫拿因……耶穌上前按著槓，說：『少年人，我吩咐你，起來！』」",
+    expEn: "Luke 7:11-14: At the town gate of Nain, Jesus touched the bier and raised the young man."
+  },
+  {
+    q: "《列王紀下》6:17 中，以利沙祈禱求神開少年人的眼目，少年人看見滿山有什麼圍繞以利沙？",
+    qEn: "In 2 Kings 6:17, when Elisha prayed for his servant's eyes to be opened, what filled the hills around them?",
+    opts: ["A. 亞蘭鐵車", "B. 火車火馬", "C. 烏鴉與白鴿", "D. 大水與烈風"],
+    optsEn: ["A. Aramean chariots", "B. Horses and chariots of fire", "C. Ravens and doves", "D. Floods and wind"],
+    ans: 1,
+    exp: "《列王紀下》6:17：「耶和華開了少年人的眼目，他就看見滿山有火車火馬圍繞以利沙。」",
+    expEn: "2 Kgs 6:17: The LORD opened the servant's eyes, and he saw the hills full of horses and chariots of fire."
+  },
+  {
+    q: "《啟示錄》21:19-21 描寫聖城新耶路撒冷的十二道門是用什麼造成的？",
+    qEn: "In Revelation 21:21, what is each of the twelve gates of the New Jerusalem made of?",
+    opts: ["A. 精金", "B. 一顆珍珠", "C. 紅瑪瑙", "D. 香柏木"],
+    optsEn: ["A. Pure gold", "B. A single pearl", "C. Jasper stone", "D. Cedar wood"],
+    ans: 1,
+    exp: "《啟示錄》21:21：「十二個門是十二顆珍珠，每門是一顆珍珠；城內的街道是精金，好像明透的玻璃。」",
+    expEn: "Rev 21:21: The twelve gates were twelve pearls, each gate made of a single pearl."
+  },
+  {
+    q: "《詩篇》23 篇中，大衛形容耶和華是我的牧者，使我躺臥在青草地上，領我在什麼地方？",
+    qEn: "In Psalm 23:2, where does the LORD our Shepherd lead us besides green pastures?",
+    opts: ["A. 喧鬧城門", "B. 可安歇的水邊", "C. 炎熱曠野", "D. 峻嶺峭壁"],
+    optsEn: ["A. Crowded city gates", "B. Quiet waters", "C. Scorching desert", "D. Steep cliffs"],
+    ans: 1,
+    exp: "《詩篇》23:2：「祂使我躺臥在青草地上，領我在可安歇的水邊。」",
+    expEn: "Ps 23:2: He makes me lie down in green pastures, He leads me beside quiet waters."
   }
 ];
+
+/* ============ 8. 天堂建造模式 · 新耶路撒冷聖城建築群 (Heaven Builder Structures) ============ */
+const HEAVEN_BUILDINGS = [
+  {
+    id: "throne", icon: "🏛️", name: "神與羔羊寶座殿", en: "Throne of the Lamb",
+    costGlory: 0, costStone: 0, costFruit: 0, maxLv: 3, unique: true,
+    tileBg: "assets/tile-light.jpg",
+    buffDesc: "每級提升全軍起始信心 +1、全軍攻擊/防禦 +5%",
+    enBuff: "+1 Starting Faith & +5% ATK/DEF per level",
+    theology: "「城內我未見有殿，因主神全能者和羔羊為城的殿。」（啟示錄 21:22）",
+    enTheology: "'I did not see a temple in the city, because the Lord God Almighty and the Lamb are its temple.' (Rev 21:22)",
+    apply: lv => ({ faithStart: lv, atkPct: 0.05 * lv, defPct: 0.05 * lv })
+  },
+  {
+    id: "tree_life", icon: "🌳", name: "生命樹果園", en: "Tree of Life Grove",
+    costGlory: 20, costStone: 10, costFruit: 5, maxLv: 3,
+    tileBg: "assets/tile-forest.jpg",
+    buffDesc: "每級每回合恢復全軍 +4 HP（醫治萬民）",
+    enBuff: "+4 HP/turn regeneration to all troops per level",
+    theology: "「在河這邊與那邊有生命樹，結十二樣果子，每月都結果子；樹上的葉子乃為醫治萬民。」（啟示錄 22:2）",
+    enTheology: "'On each side of the river stood the tree of life... the leaves of the tree are for the healing of the nations.' (Rev 22:2)",
+    apply: lv => ({ regen: 4 * lv })
+  },
+  {
+    id: "river_life", icon: "💧", name: "生命水河道", en: "River of Living Water",
+    costGlory: 15, costStone: 15, costFruit: 0, maxLv: 3,
+    tileBg: "assets/tile-glass.jpg",
+    buffDesc: "每級提升全軍起始士氣 +8",
+    enBuff: "+8 Starting Morale per level",
+    theology: "「天使又指示我在城內街道當中一道生命水的河，明亮如水晶，從神和羔羊的寶座流出來。」（啟示錄 22:1）",
+    enTheology: "'Then the angel showed me the river of the water of life, as clear as crystal, flowing from the throne.' (Rev 22:1)",
+    apply: lv => ({ morale: 8 * lv })
+  },
+  {
+    id: "jewel_wall", icon: "💎", name: "十二寶石根基城牆", en: "Twelve-Jewel Wall",
+    costGlory: 20, costStone: 25, costFruit: 0, maxLv: 3,
+    tileBg: "assets/tile-wall.jpg",
+    buffDesc: "每級提升全軍防禦 +6%、最大 HP +8",
+    enBuff: "+6% DEF & +8 Max HP per level",
+    theology: "「城牆有十二根基，根基上有羔羊十二使徒的名字……是用各樣寶石修飾的。」（啟示錄 21:14,19）",
+    enTheology: "'The wall of the city had twelve foundations, decorated with every kind of precious stone.' (Rev 21:14,19)",
+    apply: lv => ({ defPct: 0.06 * lv, hpFlat: 8 * lv })
+  },
+  {
+    id: "pearl_gate", icon: "🦪", name: "珍珠城門", en: "Gate of Pearl",
+    costGlory: 25, costStone: 20, costFruit: 5, maxLv: 2,
+    tileBg: "assets/tile-road.jpg",
+    buffDesc: "全軍於 Lv.2 時獲得 +1 移動力（白晝永不關閉之門）",
+    enBuff: "+1 MOV to all units at Lv.2",
+    theology: "「十二個門是十二顆珍珠……城門白晝總不關閉，在那裡原沒有黑夜。」（啟示錄 21:21,25）",
+    enTheology: "'The twelve gates were twelve pearls... On no day will its gates ever be shut.' (Rev 21:21,25)",
+    apply: lv => ({ movFlat: lv >= 2 ? 1 : 0 })
+  },
+  {
+    id: "lampstand", icon: "🕯️", name: "七金燈台聖殿", en: "Golden Lampstands",
+    costGlory: 30, costStone: 15, costFruit: 10, maxLv: 3,
+    tileBg: "assets/tile-altar.jpg",
+    buffDesc: "每級提升全軍攻擊 +6% 與連攜夾擊傷害 +6%",
+    enBuff: "+6% ATK & +6% Combo damage per level",
+    theology: "「那七個燈台就是七個教會……不用日月光照，因有神的榮耀光照。」（啟示錄 1:20, 21:23）",
+    enTheology: "'The seven lampstands are the seven churches... the glory of God gives it light.' (Rev 1:20, 21:23)",
+    apply: lv => ({ atkPct: 0.06 * lv, comboPct: 0.06 * lv })
+  },
+  {
+    id: "berea_academy", icon: "📖", name: "庇哩亞聖言書院", en: "Berean Academy",
+    costGlory: 20, costStone: 10, costFruit: 10, maxLv: 3,
+    tileBg: "assets/tile-city.jpg",
+    buffDesc: "每級查經問答額外 +1 信心，部隊經驗值 +25%",
+    enBuff: "+1 Quiz Faith & +25% EXP per level",
+    theology: "「甘心領受這道，天天考查聖經，要曉得這道是與不是。」（使徒行傳 17:11）",
+    enTheology: "'They received the message with great eagerness and examined the Scriptures every day.' (Acts 17:11)",
+    apply: lv => ({ quizBonus: lv, expBonus: 0.25 * lv })
+  },
+  {
+    id: "choir_hall", icon: "🪕", name: "利未天軍頌讚堂", en: "Celestial Choir Hall",
+    costGlory: 25, costStone: 10, costFruit: 15, maxLv: 3,
+    tileBg: "assets/tile-oasis.jpg",
+    buffDesc: "每級提升所有治療與祈禱效果 +15%",
+    enBuff: "+15% Healing & Prayer potency per level",
+    theology: "「在寶座前唱新歌……頌讚、榮耀、智慧、感謝、尊貴、權柄、大力都歸與我們的神！」（啟示錄 7:12）",
+    enTheology: "'Praise and glory and wisdom and thanks and honor and power and strength be to our God!' (Rev 7:12)",
+    apply: lv => ({ healPct: 0.15 * lv })
+  },
+  {
+    id: "manna_store", icon: "🍞", name: "隱藏嗎哪恩典庫", en: "Hidden Manna Vault",
+    costGlory: 20, costStone: 15, costFruit: 10, maxLv: 2,
+    tileBg: "assets/tile-plain.jpg",
+    buffDesc: "每級開局額外獲得 1 張戰場「祈禱聖言卡」",
+    enBuff: "+1 Starting Tactical Scripture Card per level",
+    theology: "「得勝的，我必將那隱藏的嗎哪賜給他，並賜他一塊白石。」（啟示錄 2:17）",
+    enTheology: "'To the one who is victorious, I will give some of the hidden manna.' (Rev 2:17)",
+    apply: lv => ({ extraCards: lv })
+  }
+];
+
+/* ============ 9. 戰場「祈禱聖言卡」錦囊系統 (Tactical Scripture Cards) ============ */
+const SCRIPTURE_CARDS = [
+  {
+    id: "c_ps23", icon: "🌿", name: "詩篇23 · 青草水邊", en: "Psalm 23 · Quiet Waters",
+    desc: "全軍立即回復 35 HP 並恢復 20 士氣！",
+    enDesc: "All allies heal +35 HP & recover +20 Morale!",
+    cast(st) {
+      for (const u of piecesOf(st, "player")) {
+        u.hp = Math.min(u.maxHp, u.hp + 35);
+        u.morale = Math.min(100, u.morale + 20);
+        VFX.addParticles(u.r, u.c, "#72f59a", 10);
+        VFX.addText(u.r, u.c, "+35 HP", "#72f59a");
+      }
+      return "🌿 【詩篇 23 篇】主領我們在青草地與可安歇水邊！全軍回復 +35 HP！";
+    }
+  },
+  {
+    id: "c_josh1", icon: "🔥", name: "書1:9 · 剛強壯膽", en: "Josh 1:9 · Be Courageous",
+    desc: "全軍進入「聖靈高昂(士氣100)」狀態且本局攻擊永久 +6！",
+    enDesc: "All allies reach 100 Morale and gain +6 ATK permanently!",
+    cast(st) {
+      for (const u of piecesOf(st, "player")) {
+        u.morale = 100;
+        u.atk += 6;
+        VFX.addRing(u.r, u.c, "#ffe688");
+        VFX.addText(u.r, u.c, "ATK+6!", "#ffe688");
+      }
+      return "🔥 【約書亞記 1:9】剛強壯膽！全軍士氣滿溢且攻擊 +6！";
+    }
+  },
+  {
+    id: "c_eph6", icon: "🛡️", name: "弗6:16 · 信德藤牌陣", en: "Eph 6:16 · Faith Shield",
+    desc: "為場上所有我方部隊立即披戴神聖護盾 🛡️ 並防禦 +5！",
+    enDesc: "Grants Divine Shield 🛡️ & +5 DEF to all player units!",
+    cast(st) {
+      for (const u of piecesOf(st, "player")) {
+        u.entrenched = true;
+        u.def += 5;
+        VFX.addRing(u.r, u.c, "#68d8f5");
+        VFX.addText(u.r, u.c, "🛡️DEF+5", "#68d8f5");
+      }
+      return "🛡️ 【以弗所書 6:16】拿著信德當作藤牌！全員護盾且防禦 +5！";
+    }
+  },
+  {
+    id: "c_isa40", icon: "🦅", name: "賽40:31 · 如鷹展翅", en: "Isa 40:31 · Mount Up Like Eagles",
+    desc: "重置所有已行動的我方部隊（全軍可立即再行動一次）！",
+    enDesc: "Refreshes all exhausted player units to march & act again!",
+    cast(st) {
+      for (const u of piecesOf(st, "player")) {
+        u.hasMoved = false;
+        u.hasActed = false;
+        VFX.addParticles(u.r, u.c, "#8ee5ff", 10);
+        VFX.addText(u.r, u.c, "REFRESH!", "#8ee5ff");
+      }
+      return "🦅 【以賽亞書 40:31】等候耶和華的必從新得力！全軍行動重置！";
+    }
+  }
+];
+

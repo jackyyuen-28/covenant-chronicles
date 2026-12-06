@@ -1,6 +1,6 @@
 "use strict";
 
-/* ============ 聖所交響配樂與音效引擎 (Polyphonic Harp, Flute, Strings & Reverb) ============ */
+/* ============ 聖所交響配樂引擎 (Multi-Section Generative Orchestral BGM + SFX) ============ */
 const BiblicalAudio = {
   ctx: null,
   masterGain: null,
@@ -11,7 +11,8 @@ const BiblicalAudio = {
   bgmEnabled: true,
   bgmTimer: null,
   currentEra: "map",
-  stepIdx: 0,
+  phraseIdx: 0,
+  beatIdx: 0,
   autoStarted: false,
 
   init() {
@@ -20,7 +21,6 @@ const BiblicalAudio = {
       if (!AC) return;
       this.ctx = new AC();
 
-      // 主音量與柔和壓縮限制器（確保音色圓潤不刺耳）
       const comp = this.ctx.createDynamicsCompressor();
       comp.threshold.value = -16;
       comp.knee.value = 18;
@@ -34,25 +34,25 @@ const BiblicalAudio = {
       comp.connect(this.ctx.destination);
 
       this.dryGain = this.ctx.createGain();
-      this.dryGain.gain.value = 0.75;
+      this.dryGain.gain.value = 0.74;
       this.dryGain.connect(this.masterGain);
 
       this.wetGain = this.ctx.createGain();
-      this.wetGain.gain.value = 0.42;
+      this.wetGain.gain.value = 0.46;
       this.wetGain.connect(this.masterGain);
 
-      // 自製 2.4 秒聖殿迴響脈衝響應 (Convolver Reverb)
+      // 2.6 秒溫暖聖殿殘響
       this.reverbNode = this.ctx.createConvolver();
       const rate = this.ctx.sampleRate;
-      const len = Math.floor(rate * 2.4);
+      const len = Math.floor(rate * 2.6);
       const impulse = this.ctx.createBuffer(2, len, rate);
       for (let ch = 0; ch < 2; ch++) {
         const data = impulse.getChannelData(ch);
         let lp = 0;
         for (let i = 0; i < len; i++) {
-          const decay = Math.pow(1 - i / len, 2.8);
+          const decay = Math.pow(1 - i / len, 2.7);
           const white = (Math.random() * 2 - 1) * decay;
-          lp = lp * 0.65 + white * 0.35; // 溫暖木質聖所低通殘響
+          lp = lp * 0.68 + white * 0.32;
           data[i] = lp * 0.55;
         }
       }
@@ -68,9 +68,7 @@ const BiblicalAudio = {
     if (this.autoStarted) return;
     const unlock = () => {
       this.init();
-      if (this.bgmEnabled && !this.bgmTimer) {
-        this.startBGM(this.currentEra || "map");
-      }
+      if (this.bgmEnabled && !this.bgmTimer) this.startBGM(this.currentEra || "map");
       this.autoStarted = true;
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
@@ -83,9 +81,11 @@ const BiblicalAudio = {
     this.bgmEnabled = !this.bgmEnabled;
     const label = this.bgmEnabled ? "🎵 聖樂 BGM：開" : "🔇 聖樂 BGM：關";
     const labelSm = this.bgmEnabled ? "🎵 BGM：開" : "🔇 BGM：關";
-    const b1 = document.getElementById("btn-bgm-toggle");
+    ["btn-bgm-toggle", "btn-bgm-heaven"].forEach(id => {
+      const b = document.getElementById(id);
+      if (b) b.textContent = label;
+    });
     const b2 = document.getElementById("btn-bgm-game");
-    if (b1) b1.textContent = label;
     if (b2) b2.textContent = labelSm;
     if (this.bgmEnabled) {
       this.startBGM(this.currentEra);
@@ -97,12 +97,11 @@ const BiblicalAudio = {
 
   stopBGM() {
     if (this.bgmTimer) {
-      clearInterval(this.bgmTimer);
+      clearTimeout(this.bgmTimer);
       this.bgmTimer = null;
     }
   },
 
-  // 音名轉頻率工具
   freq(note) {
     if (!note) return 0;
     const map = { C:0, "C#":1, Db:1, D:2, "D#":3, Eb:3, E:4, F:5, "F#":6, Gb:6, G:7, "G#":8, Ab:8, A:9, "A#":10, Bb:10, B:11 };
@@ -112,39 +111,39 @@ const BiblicalAudio = {
     return 440 * Math.pow(2, (midi - 69) / 12);
   },
 
-  // 1. 悠揚豎琴撥弦 (Golden Concert Harp)
-  _playHarp(freq, dur = 1.6, vol = 0.085, delay = 0) {
+  // 1. 豎琴撥弦
+  _playHarp(freq, dur = 1.7, vol = 0.08, delay = 0) {
     if (!this.ctx || !freq) return;
     const t0 = this.ctx.currentTime + delay;
     const o1 = this.ctx.createOscillator();
     const o2 = this.ctx.createOscillator();
     const lp = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
-
-    o1.type = "triangle";
-    o2.type = "sine";
+    o1.type = "triangle"; o2.type = "sine";
     o1.frequency.setValueAtTime(freq, t0);
     o2.frequency.setValueAtTime(freq * 2, t0);
-
     lp.type = "lowpass";
-    lp.frequency.setValueAtTime(2800, t0);
-    lp.frequency.exponentialRampToValueAtTime(700, t0 + dur * 0.8);
-
+    lp.frequency.setValueAtTime(2700, t0);
+    lp.frequency.exponentialRampToValueAtTime(650, t0 + dur * 0.85);
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + 0.015);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.018);
     g.gain.exponentialRampToValueAtTime(0.0002, t0 + dur);
-
-    o1.connect(lp); o2.connect(lp);
-    lp.connect(g);
-    g.connect(this.dryGain);
-    g.connect(this.reverbNode);
-
+    o1.connect(lp); o2.connect(lp); lp.connect(g);
+    g.connect(this.dryGain); g.connect(this.reverbNode);
     o1.start(t0); o2.start(t0);
     o1.stop(t0 + dur + 0.05); o2.stop(t0 + dur + 0.05);
   },
 
-  // 2. 牧羊人長笛 / 抒情木管 (Lyrical Flute with Gentle Vibrato)
-  _playFlute(freq, dur = 0.9, vol = 0.095, delay = 0) {
+  // 豎琴掃弦琶音 (Strum)
+  _playHarpStrum(notes, step = 0.055, vol = 0.068) {
+    notes.forEach((n, idx) => {
+      const f = typeof n === "number" ? n : this.freq(n);
+      this._playHarp(f, 1.85, vol, idx * step);
+    });
+  },
+
+  // 2. 抒情長笛 (含揉音與氣息起音)
+  _playFlute(freq, dur = 1.0, vol = 0.088, delay = 0) {
     if (!this.ctx || !freq) return;
     const t0 = this.ctx.currentTime + delay;
     const osc = this.ctx.createOscillator();
@@ -153,200 +152,265 @@ const BiblicalAudio = {
     const lfoGain = this.ctx.createGain();
     const lp = this.ctx.createBiquadFilter();
     const g = this.ctx.createGain();
-
-    osc.type = "sine";
-    oSub.type = "triangle";
+    osc.type = "sine"; oSub.type = "triangle";
     osc.frequency.setValueAtTime(freq, t0);
     oSub.frequency.setValueAtTime(freq * 2, t0);
-
-    // 細膩自然的呼吸揉音 (Vibrato)
-    lfo.frequency.setValueAtTime(4.8, t0);
-    lfoGain.gain.setValueAtTime(freq * 0.008, t0);
-    lfo.connect(lfoGain);
-    lfoGain.connect(osc.frequency);
-
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(1900, t0);
-
+    lfo.frequency.setValueAtTime(4.6, t0);
+    lfoGain.gain.setValueAtTime(freq * 0.0085, t0);
+    lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+    lp.type = "lowpass"; lp.frequency.setValueAtTime(1850, t0);
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + 0.09);
-    g.gain.setValueAtTime(vol * 0.88, t0 + dur * 0.65);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.11);
+    g.gain.setValueAtTime(vol * 0.85, t0 + dur * 0.65);
     g.gain.exponentialRampToValueAtTime(0.0002, t0 + dur);
-
-    const subGain = this.ctx.createGain();
-    subGain.gain.value = 0.16;
-
-    osc.connect(lp);
-    oSub.connect(subGain); subGain.connect(lp);
-    lp.connect(g);
-    g.connect(this.dryGain);
-    g.connect(this.reverbNode);
-
+    const subG = this.ctx.createGain(); subG.gain.value = 0.14;
+    osc.connect(lp); oSub.connect(subG); subG.connect(lp);
+    lp.connect(g); g.connect(this.dryGain); g.connect(this.reverbNode);
     osc.start(t0); oSub.start(t0); lfo.start(t0);
     osc.stop(t0 + dur + 0.06); oSub.stop(t0 + dur + 0.06); lfo.stop(t0 + dur + 0.06);
   },
 
-  // 3. 溫暖弦樂合奏襯底 (Lush Warm Strings Pad)
-  _playStringsChord(notes, dur = 2.6, vol = 0.032) {
+  // 3. 溫潤大提琴 / 雙簧管獨奏 (Warm Cello / Oboe for Bridge sections)
+  _playWarmReed(freq, dur = 1.2, vol = 0.072, delay = 0) {
+    if (!this.ctx || !freq) return;
+    const t0 = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const lp = this.ctx.createBiquadFilter();
+    const g = this.ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(freq, t0);
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(820, t0);
+    lp.frequency.linearRampToValueAtTime(1250, t0 + dur * 0.35);
+    lp.frequency.linearRampToValueAtTime(620, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.14);
+    g.gain.exponentialRampToValueAtTime(0.0002, t0 + dur);
+    osc.connect(lp); lp.connect(g);
+    g.connect(this.dryGain); g.connect(this.reverbNode);
+    osc.start(t0); osc.stop(t0 + dur + 0.05);
+  },
+
+  // 4. 水晶風鈴 (Celestial Chime Sparkle)
+  _playBell(freq, dur = 2.0, vol = 0.042, delay = 0) {
+    if (!this.ctx || !freq) return;
+    const t0 = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(this.reverbNode);
+    osc.start(t0); osc.stop(t0 + dur + 0.05);
+  },
+
+  // 5. 溫暖弦樂合奏墊音
+  _playStringsChord(notes, dur = 3.2, vol = 0.028) {
     if (!this.ctx || !notes || !notes.length) return;
     const t0 = this.ctx.currentTime;
     const lp = this.ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(1150, t0);
-
+    lp.type = "lowpass"; lp.frequency.setValueAtTime(1050, t0);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.linearRampToValueAtTime(vol, t0 + 0.48);
-    g.gain.setValueAtTime(vol * 0.9, t0 + dur * 0.6);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.55);
+    g.gain.setValueAtTime(vol * 0.9, t0 + dur * 0.62);
     g.gain.exponentialRampToValueAtTime(0.0002, t0 + dur);
-
-    lp.connect(g);
-    g.connect(this.dryGain);
-    g.connect(this.reverbNode);
-
+    lp.connect(g); g.connect(this.dryGain); g.connect(this.reverbNode);
     for (const n of notes) {
       const f = this.freq(n);
-      for (const detune of [-5, 5]) {
+      for (const det of [-5.5, 5.5]) {
         const osc = this.ctx.createOscillator();
         osc.type = "triangle";
         osc.frequency.setValueAtTime(f, t0);
-        osc.detune.setValueAtTime(detune, t0);
+        osc.detune.setValueAtTime(det, t0);
         osc.connect(lp);
-        osc.start(t0);
-        osc.stop(t0 + dur + 0.06);
+        osc.start(t0); osc.stop(t0 + dur + 0.06);
       }
     }
   },
 
+  // 多段落動態生成交響樂（A段/B段/過門C段 + 節奏微變與變奏伴奏，不再死板單調重複）
   startBGM(era = "map") {
     this.currentEra = era;
     this.stopBGM();
     if (!this.bgmEnabled) return;
     this.init();
 
-    // 六大聖史時期＋大地圖 專屬優美旋律與古典和聲進行 (16 拍一循環，每拍 380~440ms，溫潤抒情)
+    // 定義各時期的調式音階、三段落和聲進行與多樣化節奏型態
     const SUITES = {
-      // 大地圖 & 五經：伊甸晨曦 (D 大調悠揚田園豎琴與長笛，如三國志8大地圖主題曲)
       map: {
-        stepMs: 420,
-        chords: [
-          ["D3","A3","F#4"], ["A2","E3","C#4"], ["B2","F#3","D4"], ["F#2","C#3","A3"],
-          ["G2","D3","B3"],  ["D3","A3","F#4"], ["E3","B3","G4"],  ["A2","E3","C#4"]
-        ],
-        arp: ["D4","F#4","A4","D5", "A3","C#4","E4","A4", "B3","D4","F#4","B4", "F#3","A3","C#4","F#4",
-              "G3","B3","D4","G4",  "D4","F#4","A4","D5", "E4","G4","B4","E5",  "A3","C#4","E4","A4"],
-        mel: ["F#5",null,"E5","D5", "E5",null,"C#5",null, "D5","E5","F#5","A5", "F#5",null,null,null,
-              "G5",null,"F#5","E5", "F#5",null,"D5",null, "E5","D5","B4","D5", "E5",null,null,null]
+        baseTempo: 430,
+        scale: ["D4","E4","F#4","A4","B4","D5","E5","F#5","A5","B5"],
+        sections: [
+          // A 段：田園牧歌 (I - V - vi - iii)
+          { chords: [["D3","A3","F#4","A4"], ["A2","E3","C#4","E4"], ["B2","F#3","D4","F#4"], ["F#2","C#3","A3","C#4"]],
+            mel:    [["F#5",1.4], ["E5",0.6], ["D5",1.0], [null,0.5], ["E5",0.8], ["F#5",1.1], ["A5",1.5], ["F#5",1.2]], solo: "flute" },
+          // B 段：仰望遠方 (IV - I - ii - V)
+          { chords: [["G2","D3","B3","D4"], ["D3","A3","F#4","A4"], ["E3","B3","G4","B4"], ["A2","E3","C#4","G4"]],
+            mel:    [["B5",1.3], ["A5",0.7], ["G5",0.9], ["F#5",0.8], ["G5",1.2], ["E5",1.0], ["D5",0.7], ["E5",1.5]], solo: "flute" },
+          // C 段：大提琴溫柔過門 (vi - IV - V - I)
+          { chords: [["B2","F#3","D4","A4"], ["G2","D3","B3","F#4"], ["A2","E3","C#4","G4"], ["D3","A3","F#4","D5"]],
+            mel:    [["D4",1.4], ["F#4",0.8], ["A4",1.2], ["B4",1.0], ["A4",0.8], ["E4",1.0], ["F#4",1.6], [null,0.6]], solo: "reed" }
+        ]
+      },
+      heaven: {
+        baseTempo: 470,
+        scale: ["C4","D4","E4","G4","A4","C5","D5","E5","G5","A5","C6"],
+        sections: [
+          { chords: [["C3","G3","E4","B4"], ["F2","C3","A3","E4"], ["D3","A3","F4","C5"], ["G2","D3","B3","F4"]],
+            mel:    [["E5",1.5], [null,0.5], ["G5",1.1], ["B5",1.4], ["A5",1.2], ["G5",0.8], ["E5",1.5], ["D5",1.2]], solo: "flute" },
+          { chords: [["A2","E3","C4","G4"], ["F2","C3","A3","E4"], ["C3","G3","E4","B4"], ["G2","D3","B3","D4"]],
+            mel:    [["C6",1.4], ["B5",0.7], ["A5",1.1], ["G5",1.0], ["E5",1.3], ["G5",1.0], ["D5",1.6], [null,0.6]], solo: "bell" }
+        ]
       },
       pentateuch: {
-        stepMs: 440,
-        chords: [
-          ["D3","A3","F4"], ["Bb2","F3","D4"], ["C3","G3","E4"], ["A2","E3","C#4"],
-          ["D3","A3","F4"], ["G2","D3","Bb3"], ["A2","E3","C#4"], ["D3","A3","D4"]
-        ],
-        arp: ["D4","F4","A4","D5", "Bb3","D4","F4","Bb4", "C4","E4","G4","C5", "A3","C#4","E4","A4",
-              "D4","F4","A4","D5", "G3","Bb3","D4","G4",  "A3","E4","A4","C#5","D4","F4","A4","D5"],
-        mel: ["A5",null,"G5","F5", "F5","E5","D5",null, "E5",null,"G5","E5", "E5",null,null,null,
-              "F5","G5","A5","Bb5", "G5",null,"F5","D5", "E5",null,"C#5",null, "D5",null,null,null]
+        baseTempo: 450,
+        scale: ["D4","E4","F4","G4","A4","Bb4","C5","D5","E5","F5","A5"],
+        sections: [
+          { chords: [["D3","A3","F4","A4"], ["Bb2","F3","D4","F4"], ["C3","G3","E4","G4"], ["A2","E3","C#4","E4"]],
+            mel:    [["A5",1.4], ["G5",0.7], ["F5",1.1], ["E5",0.8], ["D5",1.4], ["E5",0.9], ["G5",1.2], ["E5",1.4]], solo: "flute" },
+          { chords: [["G2","D3","Bb3","D4"], ["D3","A3","F4","A4"], ["E3","Bb3","G4","D5"], ["A2","E3","C#4","A4"]],
+            mel:    [["Bb4",1.3], ["A4",0.8], ["G4",1.1], ["F4",1.0], ["G4",1.2], ["A4",1.3], ["E4",1.5], [null,0.6]], solo: "reed" }
+        ]
       },
-      // 士師征服：英氣多利亞行板 (F 大調/D 小調英雄管弦，振奮而不嘈雜)
       joshua: {
-        stepMs: 375,
-        chords: [
-          ["F3","C4","A4"], ["C3","G3","E4"], ["D3","A3","F4"], ["Bb2","F3","D4"],
-          ["F3","C4","A4"], ["G3","D4","Bb4"],["C3","G3","E4"], ["F3","C4","A4"]
-        ],
-        arp: ["F4","A4","C5","F5", "C4","E4","G4","C5", "D4","F4","A4","D5", "Bb3","D4","F4","Bb4",
-              "F4","A4","C5","F5", "G4","Bb4","D5","G5","C4","G4","C5","E5", "F4","A4","C5","F5"],
-        mel: ["C5",null,"F5","G5", "A5",null,"G5","E5", "F5",null,"D5","F5", "D5",null,"C5",null,
-              "A5",null,"C6","Bb5","G5",null,"A5","G5", "E5","F5","G5","E5", "F5",null,null,null]
+        baseTempo: 385,
+        scale: ["F4","G4","A4","Bb4","C5","D5","E5","F5","G5","A5"],
+        sections: [
+          { chords: [["F3","C4","A4","C5"], ["C3","G3","E4","G4"], ["D3","A3","F4","A4"], ["Bb2","F3","D4","F4"]],
+            mel:    [["C5",0.8], ["F5",1.2], ["G5",0.7], ["A5",1.3], ["G5",0.8], ["F5",1.1], ["D5",1.4], ["C5",1.0]], solo: "flute" },
+          { chords: [["G3","D4","Bb4","D5"], ["C3","G3","E4","Bb4"], ["A2","E3","C4","A4"], ["F3","C4","A4","F5"]],
+            mel:    [["Bb5",1.2], ["A5",0.7], ["G5",0.9], ["E5",0.8], ["F5",1.3], ["A5",1.1], ["F5",1.6], [null,0.5]], solo: "flute" },
+          { chords: [["D3","A3","F4","C5"], ["Bb2","F3","D4","A4"], ["G2","D3","Bb3","F4"], ["C3","G3","E4","C5"]],
+            mel:    [["F4",1.2], ["G4",0.8], ["A4",1.3], ["D4",1.0], ["G4",1.2], ["A4",0.8], ["C5",1.6], [null,0.5]], solo: "reed" }
+        ]
       },
-      // 大衛列王：金色詩琴協奏 (G 大調溫暖華麗豎琴與弦樂)
       kingdom: {
-        stepMs: 400,
-        chords: [
-          ["G3","D4","B4"], ["D3","A3","F#4"], ["E3","B3","G4"], ["B2","F#3","D4"],
-          ["C3","G3","E4"], ["G3","D4","B4"],  ["A2","E3","C4"], ["D3","A3","F#4"]
-        ],
-        arp: ["G4","B4","D5","G5", "D4","F#4","A4","D5", "E4","G4","B4","E5", "B3","D4","F#4","B4",
-              "C4","E4","G4","C5", "G4","B4","D5","G5",  "A3","C4","E4","A4", "D4","F#4","A4","D5"],
-        mel: ["B5",null,"A5","G5", "A5",null,"F#5",null, "G5","A5","B5","D6", "B5",null,"F#5",null,
-              "E5","F#5","G5","E5","D5",null,"B4",null, "C5","E5","G5","F#5","D5",null,null,null]
+        baseTempo: 410,
+        scale: ["G4","A4","B4","D5","E5","G5","A5","B5","D6"],
+        sections: [
+          { chords: [["G3","D4","B4","D5"], ["D3","A3","F#4","A4"], ["E3","B3","G4","B4"], ["B2","F#3","D4","F#4"]],
+            mel:    [["B5",1.4], ["A5",0.7], ["G5",1.0], ["A5",0.8], ["B5",1.2], ["D6",1.4], ["B5",1.3], ["F#5",1.1]], solo: "flute" },
+          { chords: [["C3","G3","E4","B4"], ["G3","D4","B4","F#5"], ["A2","E3","C4","G4"], ["D3","A3","F#4","C5"]],
+            mel:    [["E5",1.1], ["G5",0.8], ["B5",1.3], ["A5",0.9], ["G5",1.1], ["E5",0.9], ["F#5",1.6], [null,0.6]], solo: "flute" },
+          { chords: [["E3","B3","G4","D5"], ["C3","G3","E4","B4"], ["D3","A3","F#4","C5"], ["G3","D4","B4","G5"]],
+            mel:    [["G4",1.3], ["B4",0.9], ["E4",1.2], ["G4",0.9], ["F#4",1.3], ["A4",0.8], ["G4",1.6], [null,0.5]], solo: "reed" }
+        ]
       },
-      // 先知歸回：守望沉思曲 (E 小調溫柔弦樂與清脆鐘琴)
       prophets: {
-        stepMs: 460,
-        chords: [
-          ["E3","B3","G4"], ["C3","G3","E4"], ["D3","A3","F#4"], ["B2","F#3","D#4"],
-          ["E3","B3","G4"], ["A2","E3","C4"], ["B2","F#3","D#4"], ["E3","B3","E4"]
-        ],
-        arp: ["E4","G4","B4","E5", "C4","E4","G4","C5", "D4","F#4","A4","D5", "B3","D#4","F#4","B4",
-              "E4","G4","B4","E5", "A3","C4","E4","A4", "B3","D#4","F#4","B4", "E4","G4","B4","E5"],
-        mel: ["B5",null,"G5","A5", "G5",null,"E5",null, "F#5","G5","A5","F#5","D#5",null,null,null,
-              "E5","F#5","G5","B5","A5",null,"E5",null, "F#5",null,"D#5",null,"E5",null,null,null]
+        baseTempo: 465,
+        scale: ["E4","F#4","G4","A4","B4","D5","E5","F#5","G5","B5"],
+        sections: [
+          { chords: [["E3","B3","G4","B4"], ["C3","G3","E4","G4"], ["D3","A3","F#4","A4"], ["B2","F#3","D#4","F#4"]],
+            mel:    [["B5",1.4], ["G5",0.8], ["A5",1.1], ["G5",0.9], ["E5",1.4], ["F#5",1.0], ["D#5",1.5], [null,0.6]], solo: "reed" },
+          { chords: [["A2","E3","C4","G4"], ["D3","A3","F#4","C5"], ["G2","D3","B3","F#4"], ["B2","F#3","D#4","A4"]],
+            mel:    [["E5",1.3], ["F#5",0.7], ["G5",1.1], ["B5",1.2], ["A5",0.9], ["G5",1.0], ["F#5",1.6], [null,0.5]], solo: "flute" }
+        ]
       },
-      // 四福音書：加利利清晨 (C 大調純淨柔和牧笛與豎琴)
       gospels: {
-        stepMs: 430,
-        chords: [
-          ["C3","G3","E4"], ["G2","D3","B3"], ["A2","E3","C4"], ["E2","B2","G3"],
-          ["F2","C3","A3"], ["C3","G3","E4"], ["D3","A3","F4"], ["G2","D3","B3"]
-        ],
-        arp: ["C4","E4","G4","C5", "G3","B3","D4","G4", "A3","C4","E4","A4", "E3","G3","B3","E4",
-              "F3","A3","C4","F4", "C4","E4","G4","C5", "D4","F4","A4","D5", "G3","B3","D4","G4"],
-        mel: ["E5",null,"G5","A5", "G5",null,"D5",null, "C5","D5","E5","G5", "E5",null,null,null,
-              "F5",null,"E5","D5", "E5",null,"C5",null, "D5","C5","A4","C5", "D5",null,null,null]
+        baseTempo: 435,
+        scale: ["C4","D4","E4","G4","A4","C5","D5","E5","G5","A5"],
+        sections: [
+          { chords: [["C3","G3","E4","G4"], ["G2","D3","B3","D4"], ["A2","E3","C4","E4"], ["E2","B2","G3","B3"]],
+            mel:    [["E5",1.3], ["G5",0.7], ["A5",1.2], ["G5",0.9], ["E5",1.1], ["D5",0.8], ["C5",1.5], [null,0.5]], solo: "flute" },
+          { chords: [["F2","C3","A3","E4"], ["C3","G3","E4","B4"], ["D3","A3","F4","C5"], ["G2","D3","B3","D4"]],
+            mel:    [["A5",1.2], ["G5",0.8], ["E5",1.1], ["G5",0.8], ["F5",1.2], ["D5",0.9], ["E5",1.4], ["D5",1.0]], solo: "flute" },
+          { chords: [["A2","E3","C4","G4"], ["F2","C3","A3","C4"], ["G2","D3","B3","D4"], ["C3","G3","E4","C5"]],
+            mel:    [["C4",1.4], ["E4",0.8], ["G4",1.3], ["A4",1.0], ["G4",1.1], ["D4",0.9], ["E4",1.6], [null,0.5]], solo: "reed" }
+        ]
       },
-      // 使徒行傳與新耶路撒冷：天上榮耀頌歌 (A 大調明亮溫暖)
       acts: {
-        stepMs: 390,
-        chords: [
-          ["A3","E4","C#5"], ["E3","B3","G#4"], ["F#3","C#4","A4"], ["D3","A3","F#4"],
-          ["A3","E4","C#5"], ["B2","F#3","D4"], ["E3","B3","G#4"],  ["A3","E4","C#5"]
-        ],
-        arp: ["A4","C#5","E5","A5", "E4","G#4","B4","E5", "F#4","A4","C#5","F#5", "D4","F#4","A4","D5",
-              "A4","C#5","E5","A5", "D4","F#4","B4","D5", "E4","G#4","B4","E5",   "A4","C#5","E5","A5"],
-        mel: ["E5",null,"A5","B5", "C#6",null,"B5","G#5","A5",null,"F#5","A5", "F#5",null,"E5",null,
-              "C#6",null,"E6","D6","B5",null,"D6","B5",  "G#5","A5","B5","G#5","A5",null,null,null]
+        baseTempo: 395,
+        scale: ["A4","B4","C#5","E5","F#5","A5","B5","C#6","E6"],
+        sections: [
+          { chords: [["A3","E4","C#5","E5"], ["E3","B3","G#4","B4"], ["F#3","C#4","A4","C#5"], ["D3","A3","F#4","A4"]],
+            mel:    [["E5",1.1], ["A5",0.8], ["B5",1.2], ["C#6",1.3], ["B5",0.8], ["G#5",1.0], ["A5",1.4], [null,0.5]], solo: "flute" },
+          { chords: [["D3","A3","F#4","C#5"], ["A3","E4","C#5","G#5"], ["B2","F#3","D4","A4"], ["E3","B3","G#4","D5"]],
+            mel:    [["F#5",1.2], ["A5",0.8], ["E5",1.1], ["C#5",0.9], ["D5",1.3], ["F#5",0.9], ["E5",1.6], [null,0.5]], solo: "flute" },
+          { chords: [["F#3","C#4","A4","E5"], ["D3","A3","F#4","C#5"], ["E3","B3","G#4","E5"], ["A3","E4","C#5","A5"]],
+            mel:    [["A4",1.3], ["C#5",0.8], ["E5",1.2], ["F#5",1.0], ["E5",1.1], ["B4",0.9], ["A4",1.6], [null,0.5]], solo: "reed" }
+        ]
       }
     };
 
     const suite = SUITES[era] || SUITES.map;
-    this.stepIdx = 0;
+    this.phraseIdx = 0;
+    this.beatIdx = 0;
 
-    const tick = () => {
-      if (!this.bgmEnabled || !this.ctx || this.ctx.state !== "running") return;
-      const i = this.stepIdx % 32;
+    // 使用動態節奏排程 (setTimeout 隨樂句產生自然微呼吸與多變織體)
+    const scheduleNext = () => {
+      if (!this.bgmEnabled) return;
+      if (this.ctx && this.ctx.state === "running") {
+        const sec = suite.sections[this.phraseIdx % suite.sections.length];
+        const beat = this.beatIdx % 16; // 每段 16 拍（4 個小節）
+        const bar = Math.floor(beat / 4);
+        const sub = beat % 4;
+        const chord = sec.chords[bar % sec.chords.length];
+        const arpStyle = (this.phraseIdx + bar) % 3; // 3種不同伴奏織體輪流切換！
 
-      // 每 4 拍切換一個和弦的溫暖弦樂襯底
-      if (i % 4 === 0) {
-        const chordIdx = Math.floor(i / 4) % suite.chords.length;
-        this._playStringsChord(suite.chords[chordIdx], (suite.stepMs * 4.2) / 1000, 0.028);
+        // 1. 每小節首拍弦樂襯底 + 豎琴掃弦
+        if (sub === 0) {
+          this._playStringsChord(chord.slice(0, 3), (suite.baseTempo * 4.4) / 1000, 0.026);
+          if (arpStyle === 1) {
+            this._playHarpStrum(chord, 0.06, 0.062);
+          } else {
+            this._playHarp(this.freq(chord[0]), 2.0, 0.075, 0);
+          }
+        } else {
+          // 多變化的分散和弦節奏（不再是單調 1-2-3-4 機械音）
+          if (arpStyle === 0) {
+            this._playHarp(this.freq(chord[sub]), 1.4, 0.056, 0);
+          } else if (arpStyle === 1 && sub === 2) {
+            this._playHarp(this.freq(chord[2]), 1.2, 0.052, 0);
+            this._playHarp(this.freq(chord[3]), 1.2, 0.048, 0.19);
+          } else if (arpStyle === 2) {
+            const pick = chord[(sub * 2 + (this.phraseIdx % 2)) % chord.length];
+            this._playHarp(this.freq(pick), 1.5, 0.055, 0);
+          }
+        }
+
+        // 2. 兩拍一次主旋律，並依機率加入倚音裝飾與八度變奏
+        if (beat % 2 === 0) {
+          const melIdx = Math.floor(beat / 2) % sec.mel.length;
+          const [noteName, durFactor] = sec.mel[melIdx];
+          if (noteName) {
+            let f = this.freq(noteName);
+            // 偶爾微升八度或裝飾倚音增添即興感
+            if (this.phraseIdx >= suite.sections.length && Math.random() < 0.18) {
+              const scNote = suite.scale[Math.floor(Math.random() * suite.scale.length)];
+              this._playBell(this.freq(scNote), 1.8, 0.032, 0.12);
+            }
+            const durSec = (suite.baseTempo * durFactor * 1.4) / 1000;
+            if (sec.solo === "reed") this._playWarmReed(f, durSec, 0.068, 0.03);
+            else if (sec.solo === "bell") this._playBell(f, durSec * 1.4, 0.055, 0.02);
+            else this._playFlute(f, durSec, 0.074, 0.02);
+          }
+        }
+
+        // 3. 偶爾在樂句結尾點綴溫柔風鈴或定音鼓
+        if (beat === 14) {
+          const bellNote = suite.scale[(this.phraseIdx * 3) % suite.scale.length];
+          this._playBell(this.freq(bellNote) * 2, 2.2, 0.032, 0.1);
+        }
+        if ((era === "joshua" || era === "acts") && beat % 8 === 0) {
+          this._softTimpani(0.05);
+        }
+
+        this.beatIdx++;
+        if (this.beatIdx >= 16) {
+          this.beatIdx = 0;
+          this.phraseIdx++;
+        }
       }
 
-      // 每一拍流暢撥動豎琴琶音
-      const arpNote = suite.arp[i];
-      if (arpNote) {
-        this._playHarp(this.freq(arpNote), 1.45, 0.068, 0);
-      }
-
-      // 抒情長笛主旋律（帶休止符呼吸感）
-      const melNote = suite.mel[i];
-      if (melNote) {
-        const durSec = (suite.mel[(i + 1) % 32] === null ? 1.05 : 0.55);
-        this._playFlute(this.freq(melNote), durSec, 0.075, 0.02);
-      }
-
-      // 士師／啟示錄章節加入輕柔溫潤定音鼓脈動（僅每8拍輕叩一次）
-      if ((era === "joshua" || era === "acts") && i % 8 === 0) {
-        this._softTimpani(0.055);
-      }
-
-      this.stepIdx++;
+      // 輕微呼吸速度起伏 (Human Rubato ±4%)
+      const jitter = 0.96 + Math.random() * 0.08;
+      this.bgmTimer = setTimeout(scheduleNext, Math.round(suite.baseTempo * jitter));
     };
 
-    tick();
-    this.bgmTimer = setInterval(tick, suite.stepMs);
+    scheduleNext();
   },
 
   _softTimpani(vol = 0.08) {
@@ -360,9 +424,7 @@ const BiblicalAudio = {
     g.gain.setValueAtTime(0.001, t0);
     g.gain.linearRampToValueAtTime(vol, t0 + 0.015);
     g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.35);
-    osc.connect(g);
-    g.connect(this.dryGain);
-    g.connect(this.reverbNode);
+    osc.connect(g); g.connect(this.dryGain); g.connect(this.reverbNode);
     osc.start(t0); osc.stop(t0 + 0.38);
   },
 
@@ -382,11 +444,9 @@ const BiblicalAudio = {
     if (!this.enabled) return;
     this.init();
     if (!this.ctx) return;
-    if (domain === "water") {
-      this.playSeaWaves(0.35, 0.08);
-    } else if (domain === "air") {
-      this.playHarpChord([587.33, 739.99], 0.05);
-    } else {
+    if (domain === "water") this.playSeaWaves(0.35, 0.08);
+    else if (domain === "air") this.playHarpChord([587.33, 739.99], 0.05);
+    else {
       this._softTimpani(0.08);
       setTimeout(() => this._softTimpani(0.06), 115);
     }
@@ -435,7 +495,6 @@ const BiblicalAudio = {
     if (!this.enabled) return;
     this.init();
     if (!this.ctx) return;
-    // 溫暖圓潤的圓號/羊角號共鳴，而非刺耳鋸齒波
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     const filter = this.ctx.createBiquadFilter();
@@ -463,8 +522,7 @@ const BiblicalAudio = {
     const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-    const src = this.ctx.createBufferSource();
-    src.buffer = buf;
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
     const f = this.ctx.createBiquadFilter();
     f.type = "bandpass"; f.frequency.setValueAtTime(280, now);
     f.frequency.exponentialRampToValueAtTime(640, now + dur * 0.5);

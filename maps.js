@@ -1,10 +1,9 @@
 "use strict";
 
-/* ============ 120 關專屬地形、聖史陣型與 RTK8 關卡建造系統 ============ */
+/* ============ 120 關專屬聖史地理地形與自然連貫陣型系統 ============ */
 function P(type, r, c, heroId) { return { type, r, c, heroId }; }
 
 const SIGNATURE_MAPS = {
-  // #1 太初神說要有光 (Chaos & Light)
   1: {
     rows: 8, cols: 8,
     fZh: "太初真光分開混沌陣", fEn: "Primeval Light Dividing Chaos",
@@ -21,7 +20,6 @@ const SIGNATURE_MAPS = {
     p: [P("hq",7,3,"yahweh"), P("bomber",6,2), P("bomber",6,5), P("kamikaze",5,2), P("fighter",5,5), P("fighter",6,3), P("fighter",6,4)],
     a: [P("hq",0,4), P("kamikaze",1,1), P("kamikaze",1,6), P("bomber",0,2), P("fighter",2,1), P("fighter",2,6), P("sub",3,3)]
   },
-  // #2 伊甸四河
   2: {
     rows: 8, cols: 8,
     fZh: "伊甸四河生命樹守望陣", fEn: "Eden Four-River Sanctuary",
@@ -38,7 +36,6 @@ const SIGNATURE_MAPS = {
     p: [P("hq",6,3,"adam"), P("td",6,4), P("kamikaze",5,2), P("commando",5,5), P("mortar",4,3), P("infantry",5,3), P("infantry",5,4)],
     a: [P("hq",0,4), P("td",1,2), P("commando",1,5), P("partisan",2,1), P("partisan",2,6), P("infantry",2,3), P("infantry",2,4)]
   },
-  // #3 挪亞方舟
   3: {
     rows: 8, cols: 9,
     fZh: "亞拉臘山汪洋方舟陣", fEn: "Ark on Ararat Deluge",
@@ -55,7 +52,6 @@ const SIGNATURE_MAPS = {
     p: [P("flagship",7,4,"noah"), P("transport",7,3), P("transport",7,5), P("battleship",6,2), P("carrier",6,6), P("cruiser",6,3), P("destroyer",6,5)],
     a: [P("flagship",0,4), P("battleship",1,2), P("cruiser",1,6), P("destroyer",2,1), P("destroyer",2,7), P("sub",3,3), P("sub",3,5)]
   },
-  // #13 伸杖分紅海 (9x10 西岸向東岸橫渡)
   13: {
     rows: 9, cols: 10,
     fZh: "大東風分紅海乾地走廊", fEn: "Parted Red Sea Corridor",
@@ -74,7 +70,6 @@ const SIGNATURE_MAPS = {
     p: [P("hq",4,0,"moses"), P("bomber",3,1), P("td",5,1), P("tank",2,1), P("katyusha",6,1), P("commando",3,2), P("infantry",4,2), P("infantry",5,2), P("fighter",1,1)],
     a: [P("hq",4,9), P("armoredtrain",3,8), P("armoredtrain",5,8), P("tank",2,8), P("tank",6,8), P("artillery",1,8), P("artillery",7,8), P("commando",4,7), P("sub",1,5)]
   },
-  // #22 耶利哥雙重城牆 (9x9 外圍合圍攻城)
   22: {
     rows: 9, cols: 9,
     fZh: "耶利哥雙層堅牆七日繞城陣", fEn: "Jericho Concentric Double Walls",
@@ -92,7 +87,6 @@ const SIGNATURE_MAPS = {
     p: [P("hq",8,4,"joshua"), P("katyusha",8,2), P("katyusha",8,6), P("td",7,3), P("tank",7,5), P("engineer",6,3), P("engineer",6,5), P("commando",5,0), P("commando",5,8), P("mortar",7,4)],
     a: [P("hq",2,5), P("td",2,4), P("tank",3,2), P("tank",3,6), P("artillery",2,2), P("artillery",2,6), P("commando",3,4), P("infantry",4,3), P("infantry",4,5)]
   },
-  // #31 基甸三百勇士夜襲
   31: {
     rows: 9, cols: 9,
     fZh: "哈律泉火把角號三面夜襲陣", fEn: "Gideon's 300 Night Raid",
@@ -110,7 +104,6 @@ const SIGNATURE_MAPS = {
     p: [P("hq",8,4,"gideon"), P("commando",4,0), P("commando",4,8), P("commando",5,1), P("commando",5,7), P("partisan",6,2), P("partisan",6,6), P("td",7,3), P("katyusha",7,5)],
     a: [P("hq",0,4), P("td",0,5), P("tank",1,2), P("tank",1,6), P("artillery",1,3), P("artillery",1,5), P("commando",2,1), P("commando",2,7), P("infantry",3,4)]
   },
-  // #38 大衛 vs 歌利亞 (以拉谷雙山夾溪)
   38: {
     rows: 9, cols: 9,
     fZh: "以拉谷溪石對決巨人歌利亞陣", fEn: "Valley of Elah: David vs Goliath",
@@ -128,7 +121,6 @@ const SIGNATURE_MAPS = {
     p: [P("hq",8,4,"david"), P("artillery",6,3), P("artillery",6,5), P("td",7,4), P("tank",7,2), P("commando",6,1), P("commando",6,7), P("infantry",5,4), P("mortar",7,6)],
     a: [P("hq",0,4), P("td",2,4), P("tank",2,3), P("tank",2,5), P("armoredtrain",1,2), P("artillery",1,6), P("commando",3,2), P("commando",3,6), P("infantry",3,4)]
   },
-  // #45 迦密山天火
   45: {
     rows: 9, cols: 9,
     fZh: "迦密山築壇倒水天火陣", fEn: "Mt. Carmel Altar & Fire",
@@ -146,7 +138,24 @@ const SIGNATURE_MAPS = {
     p: [P("hq",8,4,"elijah"), P("kamikaze",6,3), P("bomber",6,5), P("mortar",7,2), P("mortar",7,6), P("td",7,4), P("tank",6,2), P("infantry",6,6)],
     a: [P("hq",0,4), P("td",1,3), P("tank",1,5), P("artillery",2,2), P("artillery",2,6), P("mortar",2,4), P("commando",3,1), P("commando",3,7)]
   },
-  // #69 平靜加利利海風浪
+  // #72 拿因城門按棺復活：重設為連貫的拿因古城門與郊外送葬大道（徹底去除太初真光格）
+  72: {
+    rows: 9, cols: 9,
+    fZh: "拿因城門與青草郊野大道陣", fEn: "Gate of Nain & Countryside Road",
+    t: [
+      "mm.ccBccm",
+      "m.tt==ttm",
+      "f..c==c.f",
+      "f...==..f",
+      "..a.==.a.",
+      ".f..==..f",
+      "f.c.==.cf",
+      "m..h==h.m",
+      "mm.cHhcmm"
+    ],
+    p: [P("hq",8,4,"jesus"), P("td",7,4), P("tank",7,2), P("tank",7,6), P("mortar",6,3), P("kamikaze",6,5), P("commando",5,2), P("commando",5,6), P("infantry",6,4)],
+    a: [P("hq",0,4), P("td",1,4), P("tank",2,3), P("tank",2,5), P("artillery",1,1), P("artillery",1,7), P("commando",3,2), P("commando",3,6), P("infantry",3,4)]
+  },
   69: {
     rows: 9, cols: 9,
     fZh: "加利利海怒濤「住了吧靜了吧」", fEn: "Calming the Galilee Tempest",
@@ -164,7 +173,6 @@ const SIGNATURE_MAPS = {
     p: [P("flagship",8,4,"jesus"), P("transport",8,3), P("transport",8,5), P("battleship",7,3), P("carrier",7,5), P("cruiser",7,2), P("destroyer",7,6), P("fighter",6,4)],
     a: [P("flagship",0,4), P("battleship",1,2), P("cruiser",1,6), P("destroyer",2,1), P("destroyer",2,7), P("sub",3,3), P("sub",3,5), P("mtb",4,4)]
   },
-  // #87 各各他十架「成了！」
   87: {
     rows: 9, cols: 9,
     fZh: "各各他殿幔裂為兩半真光陣", fEn: "Calvary & Torn Temple Veil",
@@ -182,7 +190,6 @@ const SIGNATURE_MAPS = {
     p: [P("hq",7,4,"jesus"), P("kamikaze",6,3), P("bomber",6,5), P("td",6,4), P("tank",6,2), P("commando",5,1), P("fighter",7,2), P("fighter",7,6), P("mortar",6,6)],
     a: [P("hq",0,4), P("kamikaze",1,3), P("td",1,5), P("tank",2,1), P("tank",2,7), P("artillery",0,2), P("artillery",0,6), P("commando",3,2), P("commando",3,6)]
   },
-  // #120 12x12 新耶路撒冷史詩大結局
   120: {
     rows: 12, cols: 12,
     fZh: "聖城新耶路撒冷 · 十二寶石根基與生命水河 12×12 終章",
@@ -226,113 +233,163 @@ const SIGNATURE_MAPS = {
   }
 };
 
-/* ============ 多樣化地理拓撲生成器 (覆蓋全部 120 關) ============ */
-function buildProceduralTopology(entry) {
+/* ============ 連貫自然地理生態系生成器 (120 關無零碎雜點) ============ */
+function buildCoherentLandscape(entry) {
   const [id, theater, ref, enRef, nameZh, nameEn, mapX, mapY, kind, heroId] = entry;
   const isNaval = [3, 10, 56, 65, 69, 74, 90, 101, 104, 111].includes(id);
+  const isHeavenly = [51, 77, 88, 116, 117, 118, 119].includes(id);
 
-  const hash = (r, c) => ((id * 37 + r * 19 + c * 29 + (r * c) * 7) % 100);
-
-  // 根據篇章劇本決定方向與地形環境
-  let mode = "south_to_north";
+  let mode = "valley_road";
   if ([13, 29, 47, 65, 74, 101, 111].includes(id)) mode = "west_to_east";
   else if ([4, 8, 21, 52, 57, 62, 98, 104].includes(id)) mode = "east_to_west";
   else if ([18, 20, 24, 28, 36, 67, 77, 84, 91].includes(id)) mode = "north_to_south";
-  else if ([2, 9, 12, 17, 30, 39, 43, 48, 50, 54, 55, 59, 76, 81, 85, 92, 94, 100, 105, 114, 117].includes(id)) mode = "center_hold";
-  else if ([41, 58, 70, 82, 88, 109, 116, 119].includes(id)) mode = "outer_siege";
-  else if ([5, 6, 15, 26, 33, 40, 51, 61, 68, 71, 79, 83, 89, 93, 97, 102, 112, 115].includes(id)) mode = "sw_ne";
-  else if ([7, 11, 14, 16, 19, 27, 32, 34, 35, 37, 44, 46, 53, 60, 63, 66, 72, 73, 75, 95, 96, 99, 103, 106, 107, 108, 110, 118].includes(id)) mode = "se_nw";
+  else if ([9, 12, 17, 30, 39, 43, 48, 50, 54, 55, 59, 76, 81, 85, 92, 94, 100, 105, 114, 117].includes(id)) mode = "citadel_hold";
+  else if ([41, 58, 70, 82, 109, 116, 119].includes(id)) mode = "outer_siege";
+  else if ([5, 6, 15, 26, 33, 40, 61, 68, 71, 79, 83, 89, 93, 97, 102, 112, 115].includes(id)) mode = "pilgrim_highway";
 
-  // 劇本主題地形池
-  const eraPalette = {
-    pentateuch: isNaval ? ["~","~","r","b"] : ["d","d",".","s","m","x"],
-    joshua:     [".",".","f","m","t","u"],
-    kingdom:    [".","c","m","f","=","t"],
-    prophets:   ["u","c","d",".","t","i"],
-    gospels:    isNaval ? ["~","~","r","p"] : [".","c","h","f","=","m"],
-    acts:       isNaval ? ["~","~","p","r"] : ["=","c","h",".","m","i"]
-  }[theater] || [".","f","m","c"];
+  const rows = (id % 3 === 0 || mode === "citadel_hold" || mode === "outer_siege") ? 9 : 8;
+  const cols = (mode === "west_to_east" || mode === "east_to_west") ? 10 : ((mode === "citadel_hold" || mode === "outer_siege") ? 9 : 8);
 
-  const rows = (id % 3 === 0 || mode === "center_hold" || mode === "outer_siege") ? 9 : 8;
-  const cols = (mode === "west_to_east" || mode === "east_to_west") ? 10 : ((mode === "center_hold" || mode === "outer_siege") ? 9 : 8);
+  // 依據聖史時期選擇自然基調（曠野 / 迦南青草 / 天界琉璃 / 大海）
+  const baseTile = isNaval ? "~"
+    : isHeavenly ? "i"
+    : (theater === "pentateuch" || id === 64 || id === 96) ? "d"
+    : ".";
 
-  const grid = Array.from({ length: rows }, (_, r) =>
-    Array.from({ length: cols }, (__, c) => {
-      if (isNaval) {
-        if (r === 0 || r === rows - 1 || c === 0 || c === cols - 1) return hash(r, c) < 45 ? "p" : "b";
-        return hash(r, c) < 18 ? "r" : "~";
-      }
-      const h = hash(r, c);
-      if (mode === "west_to_east" && (c === Math.floor(cols / 2) || c === Math.floor(cols / 2) - 1)) {
-        return (r === 2 || r === rows - 3 || r === Math.floor(rows / 2)) ? "b" : "~";
-      }
-      if (mode === "east_to_west" && c === Math.floor(cols / 2)) {
-        return (r === 1 || r === Math.floor(rows / 2) || r === rows - 2) ? "b" : "~";
-      }
-      if (mode === "center_hold") {
-        const dist = Math.abs(r - 4) + Math.abs(c - 4);
-        if (dist === 1) return (r === 4 || c === 4) ? "a" : "h";
-        if (dist === 2) return (r === 4 || c === 4) ? "=" : "t";
-      }
-      if (mode === "outer_siege") {
-        const dist = Math.max(Math.abs(r - 4), Math.abs(c - 4));
-        if (dist === 1) return "c";
-        if (dist === 2) return (r === 6 && c === 4) ? "u" : "t";
-      }
-      if (mode === "sw_ne" && r + c === rows - 1) return "=";
-      if (mode === "se_nw" && r === c) return "L";
-      if (h < 12) return eraPalette[4] || "m";
-      if (h < 25) return eraPalette[2] || "f";
-      if (h < 35) return eraPalette[3] || "c";
-      if (h < 42) return eraPalette[5] || "t";
-      return eraPalette[0] || ".";
-    })
-  );
+  const grid = Array.from({ length: rows }, () => Array(cols).fill(baseTile));
 
-  // 配置主帥、敵帥、祭壇與標竿
+  // 使用平滑連續自然區域塗抹（而非亂數模數散點！）
+  const paintZone = (r0, c0, r1, c1, ch) => {
+    for (let r = Math.max(0, r0); r <= Math.min(rows - 1, r1); r++) {
+      for (let c = Math.max(0, c0); c <= Math.min(cols - 1, c1); c++) grid[r][c] = ch;
+    }
+  };
+  const paintLine = (r0, c0, r1, c1, ch) => {
+    const steps = Math.max(Math.abs(r1 - r0), Math.abs(c1 - c0), 1) * 2;
+    for (let i = 0; i <= steps; i++) {
+      const rr = Math.round(r0 + ((r1 - r0) * i) / steps);
+      const cc = Math.round(c0 + ((c1 - c0) * i) / steps);
+      if (rr >= 0 && rr < rows && cc >= 0 && cc < cols) grid[rr][cc] = ch;
+    }
+  };
+
   let pr = rows - 1, pc = Math.floor(cols / 2), ar = 0, ac = Math.floor(cols / 2);
   let pDir = [-1, 0], aDir = [1, 0], targetEdge = "north";
-  let fZh = "聖史縱向推進陣", fEn = "Classic Vanguard Formation";
+  let fZh = "青草峽谷大道陣", fEn = "Valley Highway Campaign";
 
-  if (mode === "west_to_east") {
+  if (isNaval) {
+    // 連續海島港口岸線，中間開闊水面搭配自然礁石群
+    paintZone(0, 0, 0, cols - 1, "p");
+    paintZone(rows - 1, 0, rows - 1, cols - 1, "p");
+    paintZone(2, 1, 2, 2, "r");
+    paintZone(rows - 3, cols - 3, rows - 3, cols - 2, "r");
+    if (mode === "west_to_east") {
+      pr = Math.floor(rows / 2); pc = 0; ar = Math.floor(rows / 2); ac = cols - 1;
+      pDir = [0, 1]; aDir = [0, -1]; targetEdge = "east";
+      paintZone(0, 0, rows - 1, 0, "p"); paintZone(0, cols - 1, rows - 1, cols - 1, "p");
+      fZh = "海港跨洋航行陣"; fEn = "Eastward Sea Voyage";
+    } else if (mode === "east_to_west") {
+      pr = Math.floor(rows / 2); pc = cols - 1; ar = Math.floor(rows / 2); ac = 0;
+      pDir = [0, -1]; aDir = [0, 1]; targetEdge = "west";
+      paintZone(0, 0, rows - 1, 0, "p"); paintZone(0, cols - 1, rows - 1, cols - 1, "p");
+      fZh = "深海逆風歸航陣"; fEn = "Westward Naval Crossing";
+    } else {
+      fZh = "大海波濤遠征陣"; fEn = "Galilee & Sea Fleet";
+    }
+  } else if (mode === "west_to_east") {
     pr = Math.floor(rows / 2); pc = 0; ar = Math.floor(rows / 2); ac = cols - 1;
     pDir = [0, 1]; aDir = [0, -1]; targetEdge = "east";
-    fZh = "西向東橫渡破陣"; fEn = "West-to-East River Crossing";
-    grid[1][cols - 2] = "F"; grid[rows - 2][cols - 2] = "F"; grid[pr][2] = "a";
+    // 連續南北走向河流＋兩座渡口木橋 + 兩翼山林
+    const midC = Math.floor(cols / 2);
+    paintZone(0, midC - 1, rows - 1, midC, "~");
+    paintZone(1, 0, 2, 1, "f"); paintZone(rows - 3, 0, rows - 2, 1, "m");
+    paintZone(0, cols - 2, 1, cols - 1, "m"); paintZone(rows - 2, cols - 2, rows - 1, cols - 1, "c");
+    paintLine(pr, 0, pr, cols - 1, "=");
+    grid[pr][midC - 1] = "b"; grid[pr][midC] = "b";
+    grid[1][midC - 1] = "b"; grid[1][midC] = "b";
+    grid[1][cols - 2] = "F"; grid[rows - 2][cols - 2] = "F"; grid[pr - 2][2] = "a";
+    fZh = "渡河攻岸東西對峙陣"; fEn = "River Crossing Offensive";
   } else if (mode === "east_to_west") {
-    pr = 2; pc = cols - 1; ar = rows - 3; ac = 0;
+    pr = Math.floor(rows / 2); pc = cols - 1; ar = Math.floor(rows / 2); ac = 0;
     pDir = [0, -1]; aDir = [0, 1]; targetEdge = "west";
-    fZh = "東向西應許遠征陣"; fEn = "East-to-West Expedition";
-    grid[1][1] = "F"; grid[rows - 2][1] = "F"; grid[pr][cols - 3] = "a";
+    const midC = Math.floor(cols / 2);
+    paintZone(0, midC, rows - 1, midC, "~");
+    paintZone(0, 0, 1, 2, "c"); paintZone(rows - 2, 0, rows - 1, 2, "m");
+    paintZone(0, cols - 2, 1, cols - 1, "f"); paintZone(rows - 2, cols - 2, rows - 1, cols - 1, "s");
+    paintLine(pr, cols - 1, pr, 0, "=");
+    grid[pr][midC] = "b"; grid[rows - 2][midC] = "b";
+    grid[1][1] = "F"; grid[rows - 2][1] = "F"; grid[Math.max(1, pr - 2)][cols - 3] = "a";
+    fZh = "西進應許河谷遠征陣"; fEn = "Westward Promised Land March";
   } else if (mode === "north_to_south") {
-    pr = 0; pc = 2 + (id % 3); ar = rows - 1; ac = cols - 3 - (id % 3);
+    pr = 0; pc = Math.floor(cols / 2); ar = rows - 1; ac = Math.floor(cols / 2);
     pDir = [1, 0]; aDir = [-1, 0]; targetEdge = "south";
-    fZh = "北高地向南俯衝陣"; fEn = "Highland Descent";
+    // 北方聖山高地俯衝南方城邑平原
+    paintZone(0, 0, 1, 1, "m"); paintZone(0, cols - 2, 1, cols - 1, "m");
+    paintZone(3, 0, 4, 1, "f"); paintZone(3, cols - 2, 4, cols - 1, "f");
+    paintZone(rows - 2, 1, rows - 1, cols - 2, "c");
+    paintLine(0, pc, rows - 1, ac, "=");
     grid[rows - 2][1] = "F"; grid[rows - 2][cols - 2] = "F"; grid[2][pc] = "a";
-  } else if (mode === "center_hold") {
+    fZh = "聖山高地南下俯衝陣"; fEn = "Highland Descent";
+  } else if (mode === "citadel_hold") {
     pr = 4; pc = 4; ar = 0; ac = 4;
-    fZh = "中央會幕四面守望陣"; fEn = "Central Citadel Defense";
+    // 中央聖城與會幕庭園（同心連續城牆與四角林野）
+    paintZone(0, 0, 1, 1, "m"); paintZone(0, cols - 2, 1, cols - 1, "m");
+    paintZone(rows - 2, 0, rows - 1, 1, "f"); paintZone(rows - 2, cols - 2, rows - 1, cols - 1, "f");
+    paintZone(3, 3, 5, 5, "c");
+    grid[3][3] = "t"; grid[3][5] = "t"; grid[5][3] = "t"; grid[5][5] = "t";
+    paintLine(0, 4, 8, 4, "="); paintLine(4, 1, 4, 7, "=");
+    grid[3][4] = "a"; grid[5][4] = "h";
     grid[0][0] = "F"; grid[rows - 1][cols - 1] = "F";
+    fZh = "錫安內城四方守望陣"; fEn = "Central Sanctuary Citadel";
   } else if (mode === "outer_siege") {
     pr = 8; pc = 4; ar = 4; ac = 4;
-    fZh = "四方圍城攻堅陣"; fEn = "Outer Siege Envelopment";
-    grid[3][4] = "F"; grid[8][2] = "a"; grid[0][4] = "a";
-  } else if (mode === "sw_ne") {
-    pr = rows - 1; pc = 0; ar = 0; ac = cols - 1;
-    fZh = "西南至東北對角奇襲陣"; fEn = "SW-to-NE Diagonal Assault";
-    grid[1][cols - 2] = "F"; grid[rows - 3][2] = "a";
-  } else if (mode === "se_nw") {
-    pr = rows - 1; pc = cols - 1; ar = 0; ac = 0;
-    fZh = "東南至西北真光推進陣"; fEn = "SE-to-NW Light Corridor";
-    grid[1][1] = "F"; grid[rows - 3][cols - 3] = "a";
+    paintZone(3, 3, 5, 5, "c");
+    paintZone(2, 2, 2, 6, "t"); paintZone(6, 2, 6, 6, "t");
+    grid[6][4] = "u"; // 南城突破口
+    paintZone(0, 0, 1, 1, "f"); paintZone(0, cols - 2, 1, cols - 1, "f");
+    paintLine(8, 4, 6, 4, "=");
+    grid[3][4] = "F"; grid[7][2] = "a"; grid[7][6] = "a";
+    fZh = "重圍古城突破陣"; fEn = "Siege & City Gate Assault";
+  } else if (mode === "pilgrim_highway") {
+    // 蜿蜒朝聖大道連結城邑與綠洲（西南往東北或東南往西北自然曲線，無怪異圓點）
+    const rev = id % 2 === 0;
+    pr = rows - 1; pc = rev ? cols - 2 : 1;
+    ar = 0; ac = rev ? 1 : cols - 2;
+    paintZone(0, rev ? cols - 2 : 0, 2, rev ? cols - 1 : 1, "m");
+    paintZone(rows - 3, rev ? 0 : cols - 2, rows - 1, rev ? 1 : cols - 1, "f");
+    const midR = Math.floor(rows / 2);
+    paintLine(pr, pc, midR, Math.floor(cols / 2), "=");
+    paintLine(midR, Math.floor(cols / 2), ar, ac, "=");
+    paintZone(0, Math.max(0, ac - 1), 1, Math.min(cols - 1, ac + 1), "c");
+    paintZone(rows - 2, Math.max(0, pc - 1), rows - 1, Math.min(cols - 1, pc + 1), "c");
+    grid[midR][Math.floor(cols / 2) + (rev ? -1 : 1)] = isHeavenly ? "L" : "a";
+    grid[1][ac] = "F";
+    fZh = "朝聖曲道山谷遠征陣"; fEn = "Pilgrim Highway Expedition";
   } else {
-    grid[1][1] = "F"; grid[1][cols - 2] = "F"; grid[rows - 3][pc] = "a";
+    // 經典青草溪流谷地或沙漠綠洲雙翼佈陣
+    paintZone(0, 0, 2, 1, "m"); paintZone(0, cols - 2, 2, cols - 1, "m");
+    paintZone(rows - 3, 0, rows - 1, 1, "f"); paintZone(rows - 3, cols - 2, rows - 1, cols - 1, "f");
+    paintLine(rows - 1, pc, 0, ac, "=");
+    if (theater === "pentateuch") {
+      grid[Math.floor(rows / 2)][2] = "s"; grid[Math.floor(rows / 2)][cols - 3] = "s";
+    } else {
+      const midR = Math.floor(rows / 2);
+      paintZone(midR, 1, midR, cols - 2, "~");
+      grid[midR][pc] = "b"; grid[midR][Math.max(1, pc - 1)] = "b";
+    }
+    grid[1][1] = "F"; grid[1][cols - 2] = "F";
+    grid[rows - 3][Math.min(cols - 2, pc + 1)] = "a";
+    fZh = "應許河谷雙翼推進陣"; fEn = "Twin-Flank Valley Campaign";
+  }
+
+  // 天界預言關卡（51, 77, 88, 116-119）於祭壇中央點綴聖潔真光
+  if (isHeavenly) {
+    paintZone(Math.floor(rows / 2) - 1, Math.floor(cols / 2) - 1, Math.floor(rows / 2) + 1, Math.floor(cols / 2) + 1, "L");
   }
 
   grid[pr][pc] = "H";
   grid[ar][ac] = "B";
 
-  // 確保通行點乾淨不卡主帥
   const kType = isNaval ? "flagship" : "hq";
   const p = [P(kType, pr, pc, heroId)];
   const a = [P(kType, ar, ac)];
@@ -360,10 +417,9 @@ function buildProceduralTopology(entry) {
       if (occupied.has(key)) continue;
       const uType = pool[(placed + id) % pool.length];
       const def = PIECE_DEFS[uType];
-      // 若地形不合，調整為牧場或水域或選飛翼單位
       const t = grid[nr][nc];
       if (def.domain === "land" && (t === "~" || t === "v" || t === "x" || t === "m" || t === "f")) {
-        grid[nr][nc] = ".";
+        grid[nr][nc] = baseTile === "d" ? "d" : ".";
       } else if (def.domain === "water" && t !== "~" && t !== "b" && t !== "p" && t !== "r") {
         grid[nr][nc] = "~";
       }
@@ -404,7 +460,7 @@ function generateAllBattles() {
         fZh: sig.fZh, fEn: sig.fEn
       };
     } else {
-      mapData = buildProceduralTopology(entry);
+      mapData = buildCoherentLandscape(entry);
     }
 
     if (mapData.ai[0]) {

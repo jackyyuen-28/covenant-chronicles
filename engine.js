@@ -16,8 +16,22 @@ let userStats = {
   duelsWon: 0,
   quizCorrect: 0,
   equippedRelics: ["r_belt", "r_breast"],
-  bookmarks: {}
+  bookmarks: {},
+  heaven: null
 };
+
+function createDefaultHeavenState() {
+  const grid = Array.from({ length: 7 }, () => Array(7).fill(null));
+  grid[3][3] = { id: "throne", lv: 1 };
+  return { glory: 40, stone: 30, fruit: 15, grid };
+}
+
+function ensureHeavenState() {
+  if (!userStats.heaven || !Array.isArray(userStats.heaven.grid) || userStats.heaven.grid.length !== 7) {
+    userStats.heaven = createDefaultHeavenState();
+  }
+  return userStats.heaven;
+}
 
 function loadUserStats() {
   try {
@@ -30,6 +44,7 @@ function loadUserStats() {
       }
     }
   } catch (e) {}
+  ensureHeavenState();
 }
 
 function saveUserStats() {
@@ -40,6 +55,37 @@ function T(zh, en) {
   if (langMode === "zh") return zh;
   if (langMode === "en") return en || zh;
   return en && en !== zh ? `${zh} · ${en}` : zh;
+}
+
+function getHeavenBonuses() {
+  const h = ensureHeavenState();
+  const res = { atkPct: 0, defPct: 0, hpFlat: 0, movFlat: 0, morale: 0, startShield: false, regen: 0, comboPct: 0, faithStart: 0, miracleDisc: 0, healPct: 0, moraleDrain: 0, heroBoost: 0, expMult: 1, quizBonus: 0 };
+  if (typeof HEAVEN_BUILDINGS === "undefined") return res;
+  for (let r = 0; r < 7; r++) {
+    for (let c = 0; c < 7; c++) {
+      const cell = h.grid[r][c];
+      if (!cell) continue;
+      const bp = HEAVEN_BUILDINGS.find(b => b.id === cell.id);
+      if (!bp) continue;
+      const a = bp.apply(cell.lv || 1);
+      if (a.atkPct) res.atkPct += a.atkPct;
+      if (a.defPct) res.defPct += a.defPct;
+      if (a.hpFlat) res.hpFlat += a.hpFlat;
+      if (a.movFlat) res.movFlat += a.movFlat;
+      if (a.morale) res.morale += a.morale;
+      if (a.startShield) res.startShield = true;
+      if (a.regen) res.regen += a.regen;
+      if (a.comboPct) res.comboPct += a.comboPct;
+      if (a.faithStart) res.faithStart += a.faithStart;
+      if (a.miracleDisc) res.miracleDisc += a.miracleDisc;
+      if (a.healPct) res.healPct += a.healPct;
+      if (a.moraleDrain) res.moraleDrain += a.moraleDrain;
+      if (a.heroBoost) res.heroBoost += a.heroBoost;
+      if (a.expMult) res.expMult = Math.max(res.expMult, a.expMult);
+      if (a.quizBonus) res.quizBonus += a.quizBonus;
+    }
+  }
+  return res;
 }
 
 function getRelicBonuses() {
@@ -64,6 +110,22 @@ function getRelicBonuses() {
     if (a.expMult) res.expMult = Math.max(res.expMult, a.expMult);
     if (a.quizBonus) res.quizBonus += a.quizBonus;
   }
+  const hb = getHeavenBonuses();
+  res.atkPct += hb.atkPct;
+  res.defPct += hb.defPct;
+  res.hpFlat += hb.hpFlat;
+  res.movFlat += hb.movFlat;
+  res.morale += hb.morale;
+  res.startShield = res.startShield || hb.startShield;
+  res.regen += hb.regen;
+  res.comboPct += hb.comboPct;
+  res.faithStart += hb.faithStart;
+  res.miracleDisc += hb.miracleDisc;
+  res.healPct += hb.healPct;
+  res.moraleDrain += hb.moraleDrain;
+  res.heroBoost += hb.heroBoost;
+  res.expMult = Math.max(res.expMult, hb.expMult);
+  res.quizBonus += hb.quizBonus;
   return res;
 }
 
@@ -241,6 +303,107 @@ const VFX = {
     this.rafId = requestAnimationFrame(tick);
   }
 };
+
+/* ---- 神聖聖光束與浮光粒子層 (AmbientFX) + 三國志8切入技橫幅 ---- */
+const AmbientFX = {
+  canvas: null,
+  ctx: null,
+  rafId: null,
+  motes: [],
+  t: 0,
+
+  start(w, h) {
+    this.canvas = document.getElementById("ambient-canvas");
+    if (!this.canvas) return;
+    this.ctx = this.canvas.getContext("2d");
+    this.canvas.width = w;
+    this.canvas.height = h;
+    if (!this.motes.length) {
+      for (let i = 0; i < 24; i++) {
+        this.motes.push({
+          x: Math.random() * w,
+          y: Math.random() * h,
+          vx: (Math.random() - 0.5) * 0.28,
+          vy: -0.25 - Math.random() * 0.45,
+          r: 1.2 + Math.random() * 2.1,
+          ph: Math.random() * Math.PI * 2
+        });
+      }
+    }
+    if (this.rafId) return;
+    const step = () => {
+      const gameScreen = document.getElementById("screen-game");
+      if (!this.ctx || !this.canvas || !gameScreen || gameScreen.classList.contains("hidden")) {
+        this.rafId = null;
+        return;
+      }
+      const cw = this.canvas.width, ch = this.canvas.height;
+      this.t += 0.016;
+      this.ctx.clearRect(0, 0, cw, ch);
+
+      // 斜射神聖天光柱
+      this.ctx.save();
+      for (let i = 0; i < 3; i++) {
+        const bx = cw * (0.2 + i * 0.3) + Math.sin(this.t * 0.4 + i) * 26;
+        const grad = this.ctx.createLinearGradient(bx, 0, bx + 95, ch);
+        grad.addColorStop(0, "rgba(255,234,155,0.08)");
+        grad.addColorStop(0.6, "rgba(255,220,120,0.03)");
+        grad.addColorStop(1, "rgba(255,220,120,0)");
+        this.ctx.fillStyle = grad;
+        this.ctx.beginPath();
+        this.ctx.moveTo(bx - 28, 0);
+        this.ctx.lineTo(bx + 32, 0);
+        this.ctx.lineTo(bx + 150, ch);
+        this.ctx.lineTo(bx + 45, ch);
+        this.ctx.closePath();
+        this.ctx.fill();
+      }
+      // 緩緩上升的金耀微塵
+      for (const m of this.motes) {
+        m.x += m.vx + Math.sin(this.t + m.ph) * 0.14;
+        m.y += m.vy;
+        if (m.y < -8) { m.y = ch + 8; m.x = Math.random() * cw; }
+        if (m.x < 0) m.x = cw; else if (m.x > cw) m.x = 0;
+        const a = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(this.t * 1.8 + m.ph));
+        this.ctx.fillStyle = `rgba(255,235,165,${a.toFixed(2)})`;
+        this.ctx.beginPath();
+        this.ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        this.ctx.fill();
+      }
+      this.ctx.restore();
+      this.rafId = requestAnimationFrame(step);
+    };
+    this.rafId = requestAnimationFrame(step);
+  },
+
+  stop() {
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+  }
+};
+
+let cutInTimer = null;
+function showCutIn(title, sub, portraitImg = "assets/cover-art.jpg") {
+  const el = document.getElementById("cutin-banner");
+  if (!el) return;
+  if (cutInTimer) clearTimeout(cutInTimer);
+  el.innerHTML = `
+    <img src="${portraitImg}" alt="" onerror="this.src='assets/cover-art.jpg'">
+    <div>
+      <div class="ci-title">${title}</div>
+      <div class="ci-sub">${sub}</div>
+    </div>
+  `;
+  el.classList.remove("hidden", "show");
+  void el.offsetWidth;
+  el.classList.add("show");
+  cutInTimer = setTimeout(() => {
+    el.classList.remove("show");
+    el.classList.add("hidden");
+  }, 1950);
+}
 
 /* ============ 3. 戰棋空間尋路、移動與攻擊距離計算 ============ */
 function inBounds(st, r, c) { return r >= 0 && r < st.rows && c >= 0 && c < st.cols; }
@@ -594,9 +757,11 @@ function renderWorldMapPins() {
 
 /* ============ 5. 畫面二：三國志8軍議廳與導讀 ============ */
 function showScreen(id) {
-  for (const s of ["screen-map", "screen-brief", "screen-game"]) {
-    document.getElementById(s).classList.toggle("hidden", s !== id);
+  for (const s of ["screen-map", "screen-brief", "screen-game", "screen-heaven"]) {
+    const el = document.getElementById(s);
+    if (el) el.classList.toggle("hidden", s !== id);
   }
+  if (id !== "screen-game") AmbientFX.stop();
 }
 
 function openBriefing(battle) {
@@ -831,6 +996,7 @@ function startBattle(battle) {
     attackTargets: [],
     lastMove: null,
     captured: { player: [], ai: [] },
+    usedCards: [],
     historyStack: [],
     over: false,
     busy: false
@@ -937,6 +1103,10 @@ function buildBoard() {
   boardEl.innerHTML = html;
   paintContinuousBattlefield(document.getElementById("terrain-canvas"), st.battle, sq);
   VFX.resize(sq * st.cols, sq * st.rows);
+  AmbientFX.start(sq * st.cols, sq * st.rows);
+
+  const previewEl = document.getElementById("combat-preview");
+  if (previewEl) previewEl.classList.add("hidden");
 
   const hoverPill = document.getElementById("terrain-hover-pill");
   boardEl.querySelectorAll(".cell").forEach(cell => {
@@ -946,6 +1116,29 @@ function buildBoard() {
       if (!hoverPill || !state) return;
       const t = TERRAIN[terrAt(state, r, c)] || TERRAIN["."];
       hoverPill.textContent = `⛰️ ${coordName(state, r, c)} · ${T(t.name, t.en)} (${t.def >= 0 ? "+" : ""}${t.def}% DEF) — ${T(t.desc, t.enDesc)}`;
+      if (previewEl) {
+        const tgt = state.board[r][c];
+        const canPreview = state.selected && !state.selected.hasActed && state.attackTargets.some(m => m.r === r && m.c === c) && tgt;
+        if (canPreview) {
+          const calc = calcDamage(state, state.selected, tgt, 1.0, 0, false);
+          const estDmg = tgt.entrenched ? Math.max(8, Math.round(calc.dmg * 0.45)) : calc.dmg;
+          const tags = [
+            calc.isCounter ? `🔥 ${T("兵種剋制", "Counter")}` : "",
+            calc.hasCombo ? `⚡ ${T("夾擊連攜", "Combo")}` : "",
+            tgt.entrenched ? `🛡️ ${T("對方有盾(僅受45%傷)", "Shielded (-55%)")}` : "",
+            state.selected.morale === 100 ? `✨ ${T("聖靈熱忱", "Holy Zeal")}` : ""
+          ].filter(Boolean).join(" · ");
+          previewEl.innerHTML = `<div><b>⚔️ ${T("交戰傷害預估", "Combat Forecast")}</b></div>
+            <div>${T("預估傷損", "Est. DMG")}: <b style="color:#ff9b7a">-${estDmg} HP</b> (${tgt.hp}→${Math.max(0, tgt.hp - estDmg)})</div>
+            ${tags ? `<div style="font-size:10.5px;color:#8ee5ff;margin-top:2px">${tags}</div>` : ""}`;
+          previewEl.classList.remove("hidden");
+        } else {
+          previewEl.classList.add("hidden");
+        }
+      }
+    });
+    cell.addEventListener("mouseleave", () => {
+      if (previewEl) previewEl.classList.add("hidden");
     });
   });
 }
@@ -1113,13 +1306,14 @@ function findFlankingAllies(st, attacker, target) {
   return allies;
 }
 
-function calcDamage(st, att, defUnit, mult = 1.0, ignoreDefPct = 0) {
+function calcDamage(st, att, defUnit, mult = 1.0, ignoreDefPct = 0, rollCrit = true) {
   const attDef = PIECE_DEFS[att.type];
   const rb = att.side === "player" ? getRelicBonuses() : { comboPct: 0 };
   const dayIdx = (st.turnNum - 1) % 7;
 
   let rawAtk = att.atk * (1 + getHeroAuraBonus(st, att));
-  if (att.morale >= 85) rawAtk *= 1.15;
+  if (att.morale === 100) rawAtk *= 1.18; // 聖靈熱忱 Holy Zeal (滿士氣+18%攻)
+  else if (att.morale >= 85) rawAtk *= 1.12;
   else if (att.morale < 35) rawAtk *= 0.85;
 
   if (attDef.counter && attDef.counter.includes(defUnit.type)) rawAtk *= 1.28;
@@ -1132,11 +1326,12 @@ function calcDamage(st, att, defUnit, mult = 1.0, ignoreDefPct = 0) {
 
   const tDef = TERRAIN[terrAt(st, defUnit.r, defUnit.c)]?.def || 0;
   let effectiveDef = defUnit.def * (1 + tDef / 100) * (1 - ignoreDefPct);
-  if (defUnit.morale < 35) effectiveDef *= 0.75;
+  if (defUnit.morale === 100) effectiveDef *= 1.18;
+  else if (defUnit.morale < 35) effectiveDef *= 0.75;
 
   let dmg = Math.max(12, Math.round((rawAtk * mult) - effectiveDef * 0.42));
   const critChance = (dayIdx === 0 ? 0.22 : 0.12) + (att.morale >= 90 ? 0.08 : 0);
-  const isCrit = Math.random() < critChance;
+  const isCrit = rollCrit ? (Math.random() < critChance) : false;
   if (isCrit) dmg = Math.round(dmg * 1.4);
 
   return { dmg, isCrit, hasCombo, flankers, isCounter: attDef.counter?.includes(defUnit.type) };
@@ -1558,6 +1753,7 @@ function executeHeroGift(st, heroUnit) {
   const hid = heroUnit.heroId;
   const h = BIBLICAL_HEROES[hid];
   BiblicalAudio.playMiracleChime();
+  showCutIn(`👑 ${T(h.name, h.enName)} · 【${T(h.skillName, h.skillEn)}】`, T(h.skillDesc, h.skillDescEn), h.portraitImg || "assets/cover-art.jpg");
   const rb = getRelicBonuses();
   const heal = Math.round(35 * (1 + rb.healPct));
 
@@ -1830,10 +2026,16 @@ function endGame(isWin, reason) {
   else BiblicalAudio.playHarpChord([293.66, 261.63, 220], 0.12);
 
   const b = state.battle;
-  if (isWin && !userStats.wonIds.includes(b.id)) {
-    userStats.wonIds.push(b.id);
+  let resNote = "";
+  if (isWin) {
+    const h = ensureHeavenState();
+    const firstWin = !userStats.wonIds.includes(b.id);
+    if (firstWin) userStats.wonIds.push(b.id);
+    const gGain = firstWin ? 25 : 10, sGain = firstWin ? 20 : 8, fGain = firstWin ? 10 : 5;
+    h.glory += gGain; h.stone += sGain; h.fruit += fGain;
     saveUserStats();
     updateTopRankPill();
+    resNote = `<div style="margin:6px 0;padding:6px 10px;border-radius:6px;background:rgba(130,100,255,0.16);border:1px solid #7f63bd;color:#ffe688;font-size:12px">🏛️ ${T("天國資源獲得", "Heaven Resources")}: ✨+${gGain} ${T("榮耀", "Glory")} · 💎+${sGain} ${T("寶石", "Gemstone")} · 🌿+${fGain} ${T("生命果", "Fruit")}</div>`;
   }
 
   const nextBattle = BATTLES.find(x => x.id === b.id + 1);
@@ -1841,6 +2043,7 @@ function endGame(isWin, reason) {
     <div class="result-big ${isWin ? "win" : "lose"}">${isWin ? T("哈利路亞 · 信心得勝", "VICTORY IN FAITH") : T("曠野磨練 · 重新得力", "TRY AGAIN")}</div>
     <h2>📜 #${b.id} ${T(b.nameZh, b.nameEn)}（${T(b.ref, b.enRef)}）</h2>
     <p style="color:#ffe180;font-weight:700">${reason}</p>
+    ${resNote}
     <div class="scripture-quote-banner">
       「${b.quoteZh}」
       <span class="en-verse">"${b.quoteEn}"</span>
@@ -1848,6 +2051,7 @@ function endGame(isWin, reason) {
     </div>
   `, [
     { label: `📖 ${T("庇哩亞查經問答", "Berean Quiz")}`, cls: "ghost", onClick: () => { closeModal(); triggerBibleQuiz(true); } },
+    ...(isWin ? [{ label: `🏛️ ${T("天堂建造模式", "Heaven Builder")}`, cls: "ghost", onClick: () => { closeModal(); openHeavenBuilder(); } }] : []),
     { label: `↻ ${T("重戰本篇", "Replay")}`, cls: "ghost", onClick: () => { closeModal(); startBattle(b); } },
     ...(nextBattle ? [{ label: `➡️ ${T("下一篇", "Next")}: #${nextBattle.id}`, onClick: () => { closeModal(); openBriefing(nextBattle); } }] : []),
     { label: `🗺 ${T("返回全景地圖", "World Map")}`, cls: "ghost", onClick: () => { closeModal(); renderWorldMapPins(); showScreen("screen-map"); } }
@@ -1900,6 +2104,38 @@ function updateAllPanels() {
 
   document.getElementById("player-banner").innerHTML = `👑 <b>${T(hero.name, hero.enName)}</b> ｜ ${T("已破敵軍", "Defeated")}: ${st.captured.player.length}`;
   document.getElementById("ai-banner").innerHTML = `⚔️ <b>${T(st.battle.foeZh, st.battle.foeEn)}</b> ｜ ${T("戰損", "Losses")}: ${st.captured.ai.length}`;
+  renderScriptureCards();
+}
+
+function renderScriptureCards() {
+  const bar = document.getElementById("scripture-cards-bar");
+  if (!bar || !state || typeof SCRIPTURE_CARDS === "undefined") return;
+  const used = state.usedCards || [];
+  bar.innerHTML = SCRIPTURE_CARDS.map(cd => {
+    const dis = state.turn !== "player" || state.over || state.busy || used.includes(cd.id);
+    return `<button class="scripture-card-btn" data-cid="${cd.id}" ${dis ? "disabled" : ""}>
+      <b>${cd.icon} ${T(cd.name, cd.en)}</b>
+      <small>${T(cd.desc, cd.enDesc)}</small>
+    </button>`;
+  }).join("");
+  bar.querySelectorAll(".scripture-card-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (!state || state.turn !== "player" || state.over || state.busy) return;
+      const cd = SCRIPTURE_CARDS.find(x => x.id === btn.dataset.cid);
+      if (!cd) return;
+      if (!state.usedCards) state.usedCards = [];
+      if (state.usedCards.includes(cd.id)) return;
+      saveSnapshot();
+      state.usedCards.push(cd.id);
+      BiblicalAudio.playMiracleChime();
+      const msg = cd.cast(state);
+      showCutIn(`${cd.icon} ${T(cd.name, cd.en)}`, msg, "assets/cover-art.jpg");
+      addLog(`📜 【${T(cd.name, cd.en)}】${msg}`, "good");
+      buildBoard(); updateAllPanels();
+      if (state.selected) renderSelectedUnitCard(state.selected);
+      checkVictoryAfterAction();
+    });
+  });
 }
 
 /* ============ 14. 彈窗系統：庇哩亞雙語問答、圖鑑、聖物庫 ============ */
@@ -1951,10 +2187,12 @@ function triggerBibleQuiz(allowWhenOver = false) {
         BiblicalAudio.playMiracleChime();
         state.faith = Math.min(10, state.faith + reward);
         userStats.quizCorrect = (userStats.quizCorrect || 0) + 1;
+        const h = ensureHeavenState();
+        h.glory += 8; h.fruit += 5;
         saveUserStats();
         updateAllPanels();
-        addLog(`📖 ${T("庇哩亞查經答對！獲得 +"+reward+" 信心！", "Berean Quiz Correct! +"+reward+" Faith!")}`, "good");
-        fb.innerHTML = `<div style="color:var(--good);font-weight:800">✅ ${T("回答正確！信心 +" + reward, "Correct! +" + reward + " Faith")}</div><div>${T(qObj.exp, qObj.expEn)}</div>`;
+        addLog(`📖 ${T("庇哩亞查經答對！獲得 +"+reward+" 信心與 +8榮耀/+5生命果！", "Berean Quiz Correct! +"+reward+" Faith & Heaven Glory!")}`, "good");
+        fb.innerHTML = `<div style="color:var(--good);font-weight:800">✅ ${T("回答正確！信心 +" + reward + " · 榮耀 +8", "Correct! +" + reward + " Faith & +8 Glory")}</div><div>${T(qObj.exp, qObj.expEn)}</div>`;
       } else {
         fb.innerHTML = `<div style="color:var(--danger);font-weight:800">❌ ${T("再接再厲！經文解析：", "Good try! Scripture note:")}</div><div>${T(qObj.exp, qObj.expEn)}</div>`;
       }
@@ -2075,9 +2313,34 @@ function initEvents() {
   document.getElementById("btn-lang-toggle").addEventListener("click", cycleLang);
   document.getElementById("btn-lang-brief").addEventListener("click", cycleLang);
   document.getElementById("btn-lang-game").addEventListener("click", cycleLang);
+  const langHeaven = document.getElementById("btn-lang-heaven");
+  if (langHeaven) langHeaven.addEventListener("click", () => { cycleLang(); renderHeavenUI(); });
 
   document.getElementById("btn-bgm-toggle").addEventListener("click", () => BiblicalAudio.toggleBGM());
   document.getElementById("btn-bgm-game").addEventListener("click", () => BiblicalAudio.toggleBGM());
+  const bgmHeaven = document.getElementById("btn-bgm-heaven");
+  if (bgmHeaven) bgmHeaven.addEventListener("click", () => BiblicalAudio.toggleBGM());
+  const btnHeavenMap = document.getElementById("btn-heaven-map");
+  if (btnHeavenMap) btnHeavenMap.addEventListener("click", openHeavenBuilder);
+  const btnHeavenBack = document.getElementById("btn-heaven-back");
+  if (btnHeavenBack) btnHeavenBack.addEventListener("click", () => {
+    document.body.className = `theme-map lang-${langMode}`;
+    BiblicalAudio.startBGM("map");
+    showScreen("screen-map");
+  });
+  const heavenCanvas = document.getElementById("heaven-canvas");
+  if (heavenCanvas) {
+    heavenCanvas.addEventListener("click", (e) => {
+      const rect = heavenCanvas.getBoundingClientRect();
+      const col = Math.floor(((e.clientX - rect.left) / rect.width) * 7);
+      const row = Math.floor(((e.clientY - rect.top) / rect.height) * 7);
+      if (row >= 0 && row < 7 && col >= 0 && col < 7) {
+        selectedHeavenSlot = { r: row, c: col };
+        BiblicalAudio.playHarpNote(523.25 + (6 - row) * 35, 0.28);
+        renderHeavenUI();
+      }
+    });
+  }
   document.getElementById("btn-codex-map").addEventListener("click", showCodexModal);
   document.getElementById("btn-heroes-map").addEventListener("click", showHeroesModal);
   document.getElementById("btn-relics-map").addEventListener("click", showRelicsModal);
@@ -2179,6 +2442,21 @@ function initEvents() {
   });
 
   document.getElementById("btn-tac-endturn").addEventListener("click", endPlayerTurn);
+  const btnTacNext = document.getElementById("btn-tac-next");
+  if (btnTacNext) btnTacNext.addEventListener("click", cycleNextReadyUnit);
+  window.addEventListener("keydown", (e) => {
+    const gameVisible = !document.getElementById("screen-game").classList.contains("hidden");
+    if (!gameVisible) return;
+    if (e.code === "Space" && document.activeElement?.tagName !== "INPUT") {
+      e.preventDefault();
+      cycleNextReadyUnit();
+    } else if (e.code === "Escape" && state) {
+      state.selected = null; state.legal = []; state.attackTargets = []; state.pendingSkillUnit = null;
+      buildBoard(); renderSelectedUnitCard(null);
+    } else if (e.code === "KeyM" && document.activeElement?.tagName !== "INPUT") {
+      BiblicalAudio.toggleBGM();
+    }
+  });
   document.getElementById("btn-tac-undo").addEventListener("click", () => {
     if (!state || !state.historyStack.length || state.turn !== "player" || state.busy) return;
     const prev = JSON.parse(state.historyStack.pop());
@@ -2230,6 +2508,7 @@ function initEvents() {
     if (!state || state.turn !== "player" || state.faith < cost) return;
     BiblicalAudio.playMiracleChime(); saveSnapshot(); state.faith -= cost;
     userStats.miraclesUsed++; saveUserStats();
+    showCutIn(`🍞 ${T("神蹟：嗎哪與五餅二魚", "Miracle: Manna & Loaves")}`, T("全軍回復 +30 HP 並蒙神聖護盾保守！", "All allies +30 HP & Divine Shield!"), "assets/tile-altar.jpg");
     for (const p of piecesOf(state, "player")) {
       p.entrenched = true; p.hp = Math.min(p.maxHp, p.hp + 30);
       VFX.addParticles(p.r, p.c, "#72f59a", 10); VFX.addText(p.r, p.c, "+30 🛡️", "#72f59a");
@@ -2243,6 +2522,7 @@ function initEvents() {
     if (!state || state.turn !== "player" || state.faith < cost) return;
     BiblicalAudio.playSeaWaves(1.4); saveSnapshot(); state.faith -= cost;
     userStats.miraclesUsed++; saveUserStats();
+    showCutIn(`🌊 ${T("神蹟：分開紅海約旦河", "Miracle: Parting of the Waters")}`, T("海中現出乾地走廊，敵軍戰慄防禦大減！", "Dry path opened across waters, enemy DEF shattered!"), "assets/portrait-moses.jpg");
     const rows = state.battle.terrain.map(r => r.split(""));
     for (let r = 0; r < state.rows; r++) for (let c = 0; c < state.cols; c++) {
       if (["~","r","g"].includes(rows[r][c])) rows[r][c] = "b";
@@ -2258,6 +2538,7 @@ function initEvents() {
     if (!state || state.turn !== "player" || state.faith < cost) return;
     BiblicalAudio.playShofar(); saveSnapshot(); state.faith -= cost;
     userStats.miraclesUsed++; saveUserStats();
+    showCutIn(`📯 ${T("神蹟：耶利哥吹角震牆", "Miracle: Shofar of Jericho")}`, T("城牆塌陷、護盾盡碎、敵陣士氣大跌！", "Fortresses crumble, enemy shields & morale broken!"), "assets/portrait-joshua.jpg");
     const rows = state.battle.terrain.map(r => r.split(""));
     for (let r = 0; r < state.rows; r++) for (let c = 0; c < state.cols; c++) {
       if (["u","x","t"].includes(rows[r][c])) rows[r][c] = ".";
@@ -2276,6 +2557,7 @@ function initEvents() {
     if (!state || state.turn !== "player" || state.faith < cost) return;
     BiblicalAudio.playMiracleChime(); saveSnapshot(); state.faith -= cost;
     state.extraTurnPending = true;
+    showCutIn(`☀️ ${T("神蹟：亞雅崙日頭停留", "Miracle: Sun Stand Still")}`, T("日月止住，主為聖約百姓爭戰！連續行動兩回合！", "Extra full turn granted to your Covenant host!"), "assets/cover-art.jpg");
     userStats.miraclesUsed++; saveUserStats();
     addLog("☀️ 【神蹟：亞雅崙日頭停留】我方將獲得連續行動兩回合！", "good");
     updateAllPanels();
@@ -2285,5 +2567,165 @@ function initEvents() {
 loadUserStats();
 applyLanguageToStaticUI();
 renderWorldMapPins();
+if (typeof renderRegionalMapBackdrops === "function") renderRegionalMapBackdrops();
 initEvents();
 BiblicalAudio.bindAutoUnlock();
+
+/* ============ 16. 下一待命單位切換 & 天堂建造模式 (New Jerusalem Builder) ============ */
+function cycleNextReadyUnit() {
+  if (!state || state.turn !== "player" || state.over || state.busy) return;
+  const ready = piecesOf(state, "player").filter(u => !u.hasActed);
+  if (!ready.length) {
+    addLog(`⏭️ ${T("全軍本回合皆已行動！可點擊「結束回合」。", "All units have acted this turn.")}`);
+    return;
+  }
+  const idx = state.selected ? ready.indexOf(state.selected) : -1;
+  const nxt = ready[(idx + 1) % ready.length];
+  BiblicalAudio.playHarpNote(523.25, 0.25);
+  state.selected = nxt;
+  state.legal = nxt.hasMoved ? [] : computeReachableMoves(state, nxt);
+  state.attackTargets = computeAttackTargets(state, nxt);
+  buildBoard();
+  renderSelectedUnitCard(nxt);
+}
+
+let selectedHeavenSlot = { r: 3, c: 3 };
+
+function openHeavenBuilder() {
+  ensureHeavenState();
+  BiblicalAudio.playMiracleChime();
+  BiblicalAudio.startBGM("heaven");
+  showScreen("screen-heaven");
+  renderHeavenUI();
+}
+
+function constructOrUpgradeBuilding(r, c, bpId) {
+  const h = ensureHeavenState();
+  if (typeof HEAVEN_BUILDINGS === "undefined") return;
+  const bp = HEAVEN_BUILDINGS.find(b => b.id === bpId);
+  if (!bp) return;
+
+  const existing = h.grid[r][c];
+  const targetLv = existing ? (existing.lv + 1) : 1;
+  if (existing && existing.id !== bpId) {
+    addLog?.("不可在已有建築上覆蓋其他建築");
+    return;
+  }
+  if (targetLv > bp.maxLv) return;
+
+  if (!existing && bp.unique) {
+    for (let rr = 0; rr < 7; rr++) for (let cc = 0; cc < 7; cc++) {
+      if (h.grid[rr][cc]?.id === bpId) {
+        selectedHeavenSlot = { r: rr, c: cc };
+        renderHeavenUI();
+        return;
+      }
+    }
+  }
+
+  const mult = existing ? targetLv : 1;
+  const cg = Math.round(bp.costGlory * mult * 0.7);
+  const cs = Math.round(bp.costStone * mult * 0.7);
+  const cf = Math.round(bp.costFruit * mult * 0.7);
+  const finalG = existing ? cg : bp.costGlory;
+  const finalS = existing ? cs : bp.costStone;
+  const finalF = existing ? cf : bp.costFruit;
+
+  if (h.glory < finalG || h.stone < finalS || h.fruit < finalF) return;
+
+  h.glory -= finalG;
+  h.stone -= finalS;
+  h.fruit -= finalF;
+  h.grid[r][c] = { id: bpId, lv: targetLv };
+  saveUserStats();
+  BiblicalAudio.playMiracleChime();
+  renderHeavenUI();
+}
+
+function renderHeavenUI() {
+  const h = ensureHeavenState();
+  const canvas = document.getElementById("heaven-canvas");
+  if (canvas && typeof paintHeavenBuilderCanvas === "function") {
+    paintHeavenBuilderCanvas(canvas, h.grid, selectedHeavenSlot);
+  }
+
+  const resBar = document.getElementById("heaven-res-bar");
+  if (resBar) {
+    resBar.innerHTML = `
+      <span class="res-pill">✨ ${T("榮耀", "Glory")}: <b>${h.glory}</b></span>
+      <span class="res-pill">💎 ${T("寶石", "Gemstone")}: <b>${h.stone}</b></span>
+      <span class="res-pill">🌿 ${T("生命果", "Fruit")}: <b>${h.fruit}</b></span>
+    `;
+  }
+
+  const sumEl = document.getElementById("heaven-bonuses-summary");
+  if (sumEl) {
+    const hb = getHeavenBonuses();
+    sumEl.innerHTML = `
+      <span class="res-pill">⚔️ +${Math.round(hb.atkPct * 100)}% ATK / 🛡️ +${Math.round(hb.defPct * 100)}% DEF</span>
+      <span class="res-pill">❤️ +${hb.hpFlat} HP / ✨ +${hb.faithStart} ${T("初始信心", "Start Faith")}</span>
+      <span class="res-pill">👣 +${hb.movFlat} MOV / 🌿 +${hb.regen} ${T("每回合回復", "Regen")}</span>
+    `;
+  }
+
+  const insp = document.getElementById("heaven-inspector");
+  const { r, c } = selectedHeavenSlot;
+  const slotData = h.grid[r][c];
+  if (insp) {
+    if (slotData && typeof HEAVEN_BUILDINGS !== "undefined") {
+      const bp = HEAVEN_BUILDINGS.find(b => b.id === slotData.id);
+      const canUp = slotData.lv < bp.maxLv;
+      const ug = Math.round(bp.costGlory * (slotData.lv + 1) * 0.7);
+      const us = Math.round(bp.costStone * (slotData.lv + 1) * 0.7);
+      const uf = Math.round(bp.costFruit * (slotData.lv + 1) * 0.7);
+      const afford = h.glory >= ug && h.stone >= us && h.fruit >= uf;
+      insp.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+          <span style="font-size:28px">${bp.icon}</span>
+          <div>
+            <div style="font-weight:800;color:#ffe688;font-size:14px">${T(bp.name, bp.en)} (Lv.${slotData.lv}/${bp.maxLv})</div>
+            <div style="font-size:11px;color:#8ee5ff">${T(bp.buffDesc, bp.enBuff)}</div>
+          </div>
+        </div>
+        <div style="font-size:11.5px;color:#e5dcf7;line-height:1.45;margin-bottom:8px">📖 ${T(bp.theology, bp.enTheology)}</div>
+        <div style="display:flex;gap:8px">
+          ${canUp ? `<button class="btn sm" id="btn-heaven-upgrade" ${afford ? "" : "disabled"}>⬆️ ${T("升級", "Upgrade")} (✨${ug} 💎${us} 🌿${uf})</button>` : `<span style="color:var(--good);font-size:12px;font-weight:700">⭐ ${T("已達至聖滿級", "Max Level Reached")}</span>`}
+          ${bp.id !== "throne" ? `<button class="btn ghost sm" id="btn-heaven-demolish">🗑️ ${T("撤除", "Clear")}</button>` : ""}
+        </div>
+      `;
+      const upBtn = document.getElementById("btn-heaven-upgrade");
+      if (upBtn) upBtn.onclick = () => constructOrUpgradeBuilding(r, c, bp.id);
+      const demBtn = document.getElementById("btn-heaven-demolish");
+      if (demBtn) demBtn.onclick = () => {
+        h.grid[r][c] = null;
+        h.glory += Math.round(bp.costGlory * 0.5);
+        h.stone += Math.round(bp.costStone * 0.5);
+        saveUserStats(); renderHeavenUI();
+      };
+    } else {
+      insp.innerHTML = `<div style="font-size:12px;color:#d5cae8">${T(`已選取聖城地塊 (${r + 1}, ${c + 1}) —— 空置黃金玻璃磚。請從下方點擊天國建築藍圖即可建造！`, `Selected golden tile (${r + 1}, ${c + 1}). Choose a Celestial Blueprint below to construct!`)}</div>`;
+    }
+  }
+
+  const pal = document.getElementById("heaven-palette");
+  if (pal && typeof HEAVEN_BUILDINGS !== "undefined") {
+    const canBuildHere = !slotData;
+    pal.innerHTML = HEAVEN_BUILDINGS.filter(b => b.id !== "throne").map(bp => {
+      const afford = h.glory >= bp.costGlory && h.stone >= bp.costStone && h.fruit >= bp.costFruit;
+      return `<div class="heaven-bp-card" data-bpid="${bp.id}" style="${(!canBuildHere || !afford) ? "opacity:0.55" : ""}">
+        <div class="bp-icon">${bp.icon}</div>
+        <div style="flex:1">
+          <div class="bp-title">${T(bp.name, bp.en)}</div>
+          <div class="bp-cost">✨${bp.costGlory} 💎${bp.costStone} 🌿${bp.costFruit}</div>
+          <div class="bp-desc">${T(bp.buffDesc, bp.enBuff)} · ${T(bp.theology, bp.enTheology)}</div>
+        </div>
+      </div>`;
+    }).join("");
+    pal.querySelectorAll(".heaven-bp-card").forEach(card => {
+      card.addEventListener("click", () => {
+        if (slotData) return;
+        constructOrUpgradeBuilding(r, c, card.dataset.bpid);
+      });
+    });
+  }
+}
