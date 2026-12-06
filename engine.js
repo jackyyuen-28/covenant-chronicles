@@ -1,0 +1,2289 @@
+"use strict";
+
+/* ============ 1. 語言、存檔與全域狀態 ============ */
+const STORAGE_KEY = "COVENANT_CHRONICLES_RTK8_V1";
+let langMode = "bi"; // "bi" | "zh" | "en"
+let state = null;
+let selectedDifficulty = 2;
+let selectedLoadout = "standard";
+let activeTheaterFilter = "all";
+let activeSearchQuery = "";
+
+let userStats = {
+  wonIds: [],
+  miraclesUsed: 0,
+  heroSkillsUsed: 0,
+  duelsWon: 0,
+  quizCorrect: 0,
+  equippedRelics: ["r_belt", "r_breast"],
+  bookmarks: {}
+};
+
+function loadUserStats() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("BIBLICAL_CHESS_120_SOLEMN_V5");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      Object.assign(userStats, parsed);
+      if (!Array.isArray(userStats.equippedRelics) || userStats.equippedRelics.length === 0) {
+        userStats.equippedRelics = ["r_belt", "r_breast"];
+      }
+    }
+  } catch (e) {}
+}
+
+function saveUserStats() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(userStats)); } catch (e) {}
+}
+
+function T(zh, en) {
+  if (langMode === "zh") return zh;
+  if (langMode === "en") return en || zh;
+  return en && en !== zh ? `${zh} · ${en}` : zh;
+}
+
+function getRelicBonuses() {
+  const res = { atkPct: 0, defPct: 0, hpFlat: 0, movFlat: 0, morale: 0, startShield: false, regen: 0, comboPct: 0, faithStart: 0, miracleDisc: 0, healPct: 0, moraleDrain: 0, heroBoost: 0, expMult: 1, quizBonus: 0 };
+  for (const rid of userStats.equippedRelics) {
+    const r = RELICS.find(x => x.id === rid);
+    if (!r || userStats.wonIds.length < r.need) continue;
+    const a = r.apply;
+    if (a.atkPct) res.atkPct += a.atkPct;
+    if (a.defPct) res.defPct += a.defPct;
+    if (a.hpFlat) res.hpFlat += a.hpFlat;
+    if (a.movFlat) res.movFlat += a.movFlat;
+    if (a.morale) res.morale += a.morale;
+    if (a.startShield) res.startShield = true;
+    if (a.regen) res.regen += a.regen;
+    if (a.comboPct) res.comboPct += a.comboPct;
+    if (a.faithStart) res.faithStart += a.faithStart;
+    if (a.miracleDisc) res.miracleDisc += a.miracleDisc;
+    if (a.healPct) res.healPct += a.healPct;
+    if (a.moraleDrain) res.moraleDrain += a.moraleDrain;
+    if (a.heroBoost) res.heroBoost += a.heroBoost;
+    if (a.expMult) res.expMult = Math.max(res.expMult, a.expMult);
+    if (a.quizBonus) res.quizBonus += a.quizBonus;
+  }
+  return res;
+}
+
+function getCurrentRank() {
+  const n = userStats.wonIds.length;
+  let cur = BIBLICAL_RANKS[0];
+  for (const r of BIBLICAL_RANKS) if (n >= r.min) cur = r;
+  return cur;
+}
+
+function updateTopRankPill() {
+  const pill = document.getElementById("btn-honors-map");
+  if (!pill) return;
+  const rk = getCurrentRank();
+  pill.innerHTML = `${rk.badge} <b>${T(rk.title, rk.en)}</b> <span style="color:var(--accent)">(${userStats.wonIds.length}/120)</span>`;
+}
+
+function applyLanguageToStaticUI() {
+  document.body.classList.remove("lang-bi", "lang-zh", "lang-en");
+  document.body.classList.add(`lang-${langMode}`);
+  const btnLbl = langMode === "bi" ? "🌐 中英對照 Bilingual" : (langMode === "zh" ? "🌐 繁體中文" : "🌐 English");
+  ["btn-lang-toggle", "btn-lang-brief", "btn-lang-game"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = btnLbl;
+  });
+  document.querySelectorAll("[data-bi]").forEach(el => {
+    const [zh = "", en = ""] = (el.dataset.bi || "").split("|");
+    el.textContent = T(zh.trim(), en.trim());
+  });
+  updateTopRankPill();
+  if (!document.getElementById("screen-map").classList.contains("hidden")) renderWorldMapPins();
+  if (state && !document.getElementById("screen-game").classList.contains("hidden")) {
+    updateAllPanels();
+    renderSelectedUnitCard(state.selected);
+  }
+}
+
+/* ============ 2. 60fps Canvas 戰棋特效引擎 (VFX) ============ */
+const VFX = {
+  effects: [],
+  rafId: null,
+  canvas: null,
+  ctx: null,
+
+  bind() {
+    this.canvas = document.getElementById("vfx-canvas");
+    if (this.canvas) this.ctx = this.canvas.getContext("2d");
+  },
+
+  resize(w, h) {
+    if (!this.canvas) this.bind();
+    if (!this.canvas) return;
+    this.canvas.width = w;
+    this.canvas.height = h;
+  },
+
+  cellCenter(r, c) {
+    if (!state || !this.canvas) return { x: 0, y: 0 };
+    const cw = this.canvas.width / state.cols;
+    const ch = this.canvas.height / state.rows;
+    return { x: (c + 0.5) * cw, y: (r + 0.5) * ch, sq: Math.min(cw, ch) };
+  },
+
+  addText(r, c, text, color = "#ffe688", size = 15) {
+    const pos = this.cellCenter(r, c);
+    this.effects.push({ kind: "text", x: pos.x, y: pos.y - 8, text, color, size, life: 0, maxLife: 48 });
+    this._ensureLoop();
+  },
+
+  addSlash(r, c, color = "#fff3b0") {
+    const pos = this.cellCenter(r, c);
+    this.effects.push({ kind: "slash", x: pos.x, y: pos.y, r: pos.sq * 0.48, color, life: 0, maxLife: 22 });
+    this._ensureLoop();
+  },
+
+  addProjectile(fr, fc, tr, tc, color = "#ffe180") {
+    const p1 = this.cellCenter(fr, fc);
+    const p2 = this.cellCenter(tr, tc);
+    this.effects.push({ kind: "proj", x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, color, life: 0, maxLife: 18 });
+    this._ensureLoop();
+  },
+
+  addRing(r, c, color = "#68d8f5", maxR = 48) {
+    const pos = this.cellCenter(r, c);
+    this.effects.push({ kind: "ring", x: pos.x, y: pos.y, maxR: maxR || pos.sq * 0.85, color, life: 0, maxLife: 30 });
+    this._ensureLoop();
+  },
+
+  addBolt(r1, c1, r2, c2, color = "#ffe47a") {
+    const p1 = this.cellCenter(r1, c1);
+    const p2 = this.cellCenter(r2, c2);
+    this.effects.push({ kind: "bolt", x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, color, life: 0, maxLife: 24 });
+    this._ensureLoop();
+  },
+
+  addParticles(r, c, color = "#72f59a", count = 14) {
+    const pos = this.cellCenter(r, c);
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 1 + Math.random() * 2.5;
+      this.effects.push({ kind: "pt", x: pos.x, y: pos.y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 0.5, color, life: 0, maxLife: 28 });
+    }
+    this._ensureLoop();
+  },
+
+  _ensureLoop() {
+    if (this.rafId) return;
+    const tick = () => {
+      if (!this.ctx || !this.canvas) { this.rafId = null; return; }
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      const next = [];
+      for (const e of this.effects) {
+        e.life++;
+        const t = e.life / e.maxLife;
+        const alpha = Math.max(0, 1 - t);
+        this.ctx.save();
+        this.ctx.globalAlpha = alpha;
+        if (e.kind === "text") {
+          this.ctx.font = `900 ${e.size}px "Noto Serif TC", Cinzel, sans-serif`;
+          this.ctx.textAlign = "center";
+          this.ctx.strokeStyle = "rgba(0,0,0,0.88)";
+          this.ctx.lineWidth = 3.5;
+          const yy = e.y - t * 28;
+          this.ctx.strokeText(e.text, e.x, yy);
+          this.ctx.fillStyle = e.color;
+          this.ctx.fillText(e.text, e.x, yy);
+        } else if (e.kind === "slash") {
+          this.ctx.strokeStyle = e.color;
+          this.ctx.lineWidth = 4 * (1 - t * 0.5);
+          this.ctx.lineCap = "round";
+          this.ctx.beginPath();
+          this.ctx.arc(e.x, e.y, e.r, -Math.PI * 0.75 + t * 0.6, Math.PI * 0.25 + t * 0.6);
+          this.ctx.stroke();
+        } else if (e.kind === "proj") {
+          const px = e.x1 + (e.x2 - e.x1) * t;
+          const py = e.y1 + (e.y2 - e.y1) * t - Math.sin(t * Math.PI) * 24;
+          this.ctx.fillStyle = e.color;
+          this.ctx.shadowColor = e.color;
+          this.ctx.shadowBlur = 10;
+          this.ctx.beginPath();
+          this.ctx.arc(px, py, 5, 0, Math.PI * 2);
+          this.ctx.fill();
+        } else if (e.kind === "ring") {
+          this.ctx.strokeStyle = e.color;
+          this.ctx.lineWidth = 3;
+          this.ctx.beginPath();
+          this.ctx.arc(e.x, e.y, 8 + e.maxR * t, 0, Math.PI * 2);
+          this.ctx.stroke();
+        } else if (e.kind === "bolt") {
+          this.ctx.strokeStyle = e.color;
+          this.ctx.lineWidth = 3;
+          this.ctx.shadowColor = e.color;
+          this.ctx.shadowBlur = 10;
+          this.ctx.beginPath();
+          this.ctx.moveTo(e.x1, e.y1);
+          const mx = (e.x1 + e.x2) / 2 + (Math.random() - 0.5) * 16;
+          const my = (e.y1 + e.y2) / 2 + (Math.random() - 0.5) * 16;
+          this.ctx.lineTo(mx, my);
+          this.ctx.lineTo(e.x2, e.y2);
+          this.ctx.stroke();
+        } else if (e.kind === "pt") {
+          e.x += e.vx; e.y += e.vy;
+          this.ctx.fillStyle = e.color;
+          this.ctx.beginPath();
+          this.ctx.arc(e.x, e.y, 3 * (1 - t * 0.5), 0, Math.PI * 2);
+          this.ctx.fill();
+        }
+        this.ctx.restore();
+        if (e.life < e.maxLife) next.push(e);
+      }
+      this.effects = next;
+      if (this.effects.length > 0) this.rafId = requestAnimationFrame(tick);
+      else this.rafId = null;
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+};
+
+/* ============ 3. 戰棋空間尋路、移動與攻擊距離計算 ============ */
+function inBounds(st, r, c) { return r >= 0 && r < st.rows && c >= 0 && c < st.cols; }
+function terrAt(st, r, c) { return (st.battle.terrain[r] && st.battle.terrain[r][c]) || "."; }
+function coordName(st, r, c) { return `${String.fromCharCode(65 + c)}${st.rows - r}`; }
+function manhattan(r1, c1, r2, c2) { return Math.abs(r1 - r2) + Math.abs(c1 - c2); }
+
+function piecesOf(st, side) {
+  const arr = [];
+  for (let r = 0; r < st.rows; r++) for (let c = 0; c < st.cols; c++) {
+    const p = st.board[r][c];
+    if (p && p.side === side) arr.push(p);
+  }
+  return arr;
+}
+
+function findKing(st, side) {
+  for (const p of piecesOf(st, side)) if (PIECE_DEFS[p.type].isKing) return p;
+  return null;
+}
+
+function canStand(def, tChar) {
+  const t = TERRAIN[tChar] || TERRAIN["."];
+  if (tChar === "L") return true;
+  if (def.domain === "air") return true;
+  if (t.void) return false;
+  if (def.domain === "water") return !!t.water || tChar === "p" || tChar === "b" || tChar === "F" || tChar === "H";
+  if (t.water && !t.land) return false;
+  if (tChar === "x" && !def.ignoreMine && def.domain !== "air") return true; // 可進入但受荊棘傷害
+  if (t.infOnly && def.vehicle) return false;
+  if (t.noVehicle && def.vehicle) return false;
+  return true;
+}
+
+function getEffectiveMov(st, p) {
+  const def = PIECE_DEFS[p.type];
+  let mov = def.mov;
+  if (p.side === "player") mov += getRelicBonuses().movFlat;
+  return mov;
+}
+
+function computeReachableMoves(st, p) {
+  const def = PIECE_DEFS[p.type];
+  const maxMov = getEffectiveMov(st, p);
+  const best = new Map();
+  const prev = new Map();
+  const startKey = `${p.r},${p.c}`;
+  best.set(startKey, 0);
+  const queue = [{ r: p.r, c: p.c, cost: 0 }];
+
+  while (queue.length) {
+    queue.sort((a, b) => a.cost - b.cost);
+    const cur = queue.shift();
+    if (cur.cost > best.get(`${cur.r},${cur.c}`)) continue;
+
+    for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      const nr = cur.r + dr, nc = cur.c + dc;
+      if (!inBounds(st, nr, nc)) continue;
+      const tChar = terrAt(st, nr, nc);
+      if (!canStand(def, tChar)) continue;
+      const occ = st.board[nr][nc];
+      if (occ && occ.side !== p.side) continue; // 敵軍阻擋通過
+
+      const t = TERRAIN[tChar] || TERRAIN["."];
+      let stepCost = def.domain === "air" ? 1 : (t.cost || 1);
+      if (def.ignoreMine && (tChar === "m" || tChar === "x" || tChar === "f")) stepCost = 1;
+      const newCost = cur.cost + stepCost;
+      if (newCost > maxMov) continue;
+
+      const k = `${nr},${nc}`;
+      if (!best.has(k) || newCost < best.get(k)) {
+        best.set(k, newCost);
+        prev.set(k, `${cur.r},${cur.c}`);
+        queue.push({ r: nr, c: nc, cost: newCost });
+      }
+    }
+  }
+
+  const moves = [];
+  for (const [k] of best) {
+    const [rr, cc] = k.split(",").map(Number);
+    if (rr === p.r && cc === p.c) continue;
+    if (st.board[rr][cc]) continue; // 不能停在友軍格子上
+    // 重建路徑
+    const path = [];
+    let currKey = k;
+    while (currKey && currKey !== startKey) {
+      const [pr, pc] = currKey.split(",").map(Number);
+      path.unshift({ r: pr, c: pc });
+      currKey = prev.get(currKey);
+    }
+    moves.push({ r: rr, c: cc, cap: false, path });
+  }
+  return moves;
+}
+
+function computeAttackTargets(st, p) {
+  const def = PIECE_DEFS[p.type];
+  if (def.noAttack) return [];
+  const targets = [];
+  for (let r = 0; r < st.rows; r++) {
+    for (let c = 0; c < st.cols; c++) {
+      const occ = st.board[r][c];
+      if (!occ || occ.side === p.side) continue;
+      const d = manhattan(p.r, p.c, r, c);
+      if (d >= 1 && d <= def.rng) {
+        targets.push({ r, c, cap: true });
+      }
+    }
+  }
+  return targets;
+}
+
+function computeThreatSet(st, enemySide) {
+  const set = new Set();
+  for (const p of piecesOf(st, enemySide)) {
+    const reach = computeReachableMoves(st, p);
+    const rng = PIECE_DEFS[p.type].rng;
+    const sources = [{ r: p.r, c: p.c }, ...reach];
+    for (const s of sources) {
+      for (let dr = -rng; dr <= rng; dr++) for (let dc = -rng; dc <= rng; dc++) {
+        if (Math.abs(dr) + Math.abs(dc) <= rng) {
+          const nr = s.r + dr, nc = s.c + dc;
+          if (inBounds(st, nr, nc)) set.add(`${nr},${nc}`);
+        }
+      }
+    }
+  }
+  return set;
+}
+
+/* ============ 4. 三界輿圖、自由縮放拖曳與 120 篇防重疊分佈 ============ */
+let activeMapRealm = "world"; // "world" | "canaan" | "celestial"
+let mapView = { x: 0, y: 0, w: 1000, h: 520 };
+let isMapDragging = false;
+let mapDragMoved = false;
+
+const CELESTIAL_IDS = new Set([1, 2, 3, 51, 53, 77, 87, 88, 115, 116, 117, 118, 119, 120]);
+const CELESTIAL_COORDS = {
+  1:   [170, 125], 2: [185, 365], 3: [260, 240],
+  51:  [765, 130], 53: [835, 225], 77: [345, 155],
+  87:  [360, 345], 88: [425, 185], 115: [625, 160],
+  116: [755, 345], 117: [655, 325], 118: [835, 385],
+  119: [565, 385], 120: [500, 260]
+};
+
+function isCanaanChapter(b) {
+  if (CELESTIAL_IDS.has(b.id)) return false;
+  return b.mapX >= 580 && b.mapX <= 695 && b.mapY >= 270 && b.mapY <= 440;
+}
+
+function getPinCoords(b, idxInRealm) {
+  if (activeMapRealm === "celestial") {
+    const c = CELESTIAL_COORDS[b.id];
+    if (c) return { x: c[0], y: c[1] };
+    return { x: 200 + ((b.id * 73) % 600), y: 120 + ((b.id * 41) % 280) };
+  }
+  if (activeMapRealm === "canaan") {
+    // 將迦南座標 (585..690, 280..410) 等比展開至寬闊 1000x520 迦南詳圖，並以黃金角螺旋大幅疏散重疊關卡
+    const nx = 440 + ((b.mapX - 646) / 48) * 340;
+    const ny = 105 + ((b.mapY - 295) / 80) * 280;
+    const angle = idxInRealm * 2.39996;
+    const rad = 14 + Math.sqrt(idxInRealm % 25) * 22;
+    return {
+      x: Math.max(295, Math.min(890, nx + Math.cos(angle) * rad)),
+      y: Math.max(55, Math.min(465, ny + Math.sin(angle) * rad * 0.85))
+    };
+  }
+  // 凡塵列國圖：黃金角微幅疏散重疊光點（縮放越大，間距視覺越寬裕）
+  const zoom = 1000 / mapView.w;
+  const spread = zoom > 2.2 ? 0.55 : 1.0;
+  const angle = b.id * 2.39996;
+  const rad = ((b.id * 11) % 24) * spread;
+  return {
+    x: Math.max(24, Math.min(976, b.mapX + Math.cos(angle) * rad)),
+    y: Math.max(24, Math.min(496, b.mapY + Math.sin(angle) * rad * 0.72))
+  };
+}
+
+function applyMapViewBox() {
+  const svgMap = document.getElementById("worldmap");
+  if (!svgMap) return;
+  mapView.w = Math.max(165, Math.min(1000, mapView.w));
+  mapView.h = mapView.w * 0.52;
+  mapView.x = Math.max(0, Math.min(1000 - mapView.w, mapView.x));
+  mapView.y = Math.max(0, Math.min(520 - mapView.h, mapView.y));
+  svgMap.setAttribute("viewBox", `${mapView.x.toFixed(1)} ${mapView.y.toFixed(1)} ${mapView.w.toFixed(1)} ${mapView.h.toFixed(1)}`);
+
+  const zoom = 1000 / mapView.w;
+  const badge = document.getElementById("map-zoom-badge");
+  if (badge) badge.textContent = `${zoom.toFixed(1)}×`;
+
+  // 縮放時同步微調光點半徑，避免放大後圖標過大擋住地圖
+  const scaleInv = Math.max(0.32, 1 / Math.pow(zoom, 0.65));
+  document.querySelectorAll("#pins .pin .pin-inner").forEach(el => {
+    el.setAttribute("transform", `scale(${scaleInv.toFixed(3)})`);
+  });
+}
+
+function zoomMap(factor, anchorX = 500, anchorY = 260) {
+  const newW = Math.max(165, Math.min(1000, mapView.w / factor));
+  const newH = newW * 0.52;
+  const ratio = newW / mapView.w;
+  mapView.x = anchorX - (anchorX - mapView.x) * ratio;
+  mapView.y = anchorY - (anchorY - mapView.y) * ratio;
+  mapView.w = newW;
+  mapView.h = newH;
+  applyMapViewBox();
+}
+
+function switchMapRealm(realm) {
+  activeMapRealm = realm;
+  document.querySelectorAll("#map-realm-tabs [data-realm]").forEach(b => b.classList.toggle("active", b.dataset.realm === realm));
+  document.getElementById("layer-world")?.classList.toggle("hidden", realm !== "world");
+  document.getElementById("layer-canaan")?.classList.toggle("hidden", realm !== "canaan");
+  document.getElementById("layer-celestial")?.classList.toggle("hidden", realm !== "celestial");
+  mapView = { x: 0, y: 0, w: 1000, h: 520 };
+  applyMapViewBox();
+  renderWorldMapPins();
+}
+
+function renderWorldMapPins() {
+  const gridG = document.getElementById("gridlines");
+  if (gridG && !gridG.children.length) {
+    let ghtml = "";
+    for (let x = 100; x < 1000; x += 100) ghtml += `<line x1="${x}" y1="0" x2="${x}" y2="520"/>`;
+    for (let y = 80; y < 520; y += 80) ghtml += `<line x1="0" y1="${y}" x2="1000" y2="${y}"/>`;
+    gridG.innerHTML = ghtml;
+  }
+
+  const pinsG = document.getElementById("pins");
+  const listEl = document.getElementById("battle-list-items");
+  const q = activeSearchQuery.trim().toLowerCase();
+
+  // 左側地圖只顯示屬於該維度的關卡；右側清單搜尋時可搜全卷，未搜尋時跟隨三界切換或全卷
+  const filteredList = BATTLES.filter(b => {
+    if (activeTheaterFilter !== "all" && b.theater !== activeTheaterFilter) return false;
+    if (!q && activeMapRealm === "celestial" && !CELESTIAL_IDS.has(b.id)) return false;
+    if (!q && activeMapRealm === "canaan" && !isCanaanChapter(b)) return false;
+    if (!q && activeMapRealm === "world" && CELESTIAL_IDS.has(b.id)) return false;
+    const h = BIBLICAL_HEROES[b.heroId];
+    if (q && !(
+      b.nameZh.toLowerCase().includes(q) ||
+      b.nameEn.toLowerCase().includes(q) ||
+      b.ref.toLowerCase().includes(q) ||
+      b.enRef.toLowerCase().includes(q) ||
+      b.foeZh.toLowerCase().includes(q) ||
+      b.foeEn.toLowerCase().includes(q) ||
+      (h && (h.name.toLowerCase().includes(q) || h.enName.toLowerCase().includes(q)))
+    )) return false;
+    return true;
+  });
+
+  const mapPins = filteredList.filter(b => {
+    if (activeMapRealm === "celestial") return CELESTIAL_IDS.has(b.id);
+    if (activeMapRealm === "canaan") return isCanaanChapter(b);
+    return !CELESTIAL_IDS.has(b.id);
+  });
+
+  const zoom = 1000 / mapView.w;
+  const scaleInv = Math.max(0.32, 1 / Math.pow(zoom, 0.65)).toFixed(3);
+
+  pinsG.innerHTML = mapPins.map((b, idx) => {
+    const won = userStats.wonIds.includes(b.id) ? "won-pin" : "";
+    const pt = getPinCoords(b, idx);
+    return `<g class="pin th-${b.theater} ${won}" data-id="${b.id}" transform="translate(${pt.x.toFixed(1)},${pt.y.toFixed(1)})">
+      <g class="pin-inner" transform="scale(${scaleInv})">
+        <circle class="pin-ring" r="7.5"/>
+        <circle class="pin-dot" r="4.4"/>
+      </g>
+    </g>`;
+  }).join("");
+
+  listEl.innerHTML = filteredList.map(b => {
+    const won = userStats.wonIds.includes(b.id);
+    const hero = BIBLICAL_HEROES[b.heroId];
+    const titleDisplay = langMode === "en" ? b.nameEn : b.nameZh;
+    const subEn = langMode === "bi" ? `<div class="bl-en">${b.nameEn} · ${b.enRef}</div>` : "";
+    const realmTag = CELESTIAL_IDS.has(b.id) ? "✨ " : "";
+    return `<button class="bl-item" data-id="${b.id}">
+      <span class="bl-idx">#${String(b.id).padStart(3, "0")}</span>
+      <div class="bl-main">
+        <div class="bl-name">${won ? "✅ " : ""}${realmTag}${titleDisplay}</div>
+        ${subEn}
+        <div class="bl-meta">👑 ${T(hero.name, hero.enName)} vs ${T(b.foeZh, b.foeEn)}</div>
+      </div>
+      <span class="bl-stars">${"★".repeat(b.difficulty)}</span>
+    </button>`;
+  }).join("");
+
+  const eraHud = document.getElementById("map-era-hud");
+  if (eraHud) {
+    const eraHeroMap = {
+      all: activeMapRealm === "celestial" ? "john" : (activeMapRealm === "canaan" ? "joshua" : "david"),
+      pentateuch: "moses", joshua: "joshua", kingdom: "david",
+      prophets: "daniel", gospels: "peter", acts: "paul"
+    };
+    const ehId = eraHeroMap[activeTheaterFilter] || "david";
+    const eh = BIBLICAL_HEROES[ehId];
+    const eraWon = filteredList.filter(b => userStats.wonIds.includes(b.id)).length;
+    const realmName = activeMapRealm === "celestial" ? T("天界靈域", "Celestial") : (activeMapRealm === "canaan" ? T("迦南詳圖", "Canaan") : T("凡塵列國", "Earthly"));
+    eraHud.innerHTML = `
+      <img src="${eh.portraitImg || "assets/portrait-david.jpg"}" alt="${eh.enName}">
+      <div>
+        <div style="color:var(--accent);font-weight:800;font-size:12.5px">👑 ${T(eh.name, eh.enName)}</div>
+        <div style="font-size:10.5px;color:#ffe180">LDR:${eh.ldr} WAR:${eh.war} INT:${eh.int} FAI:${eh.fai}</div>
+        <div style="font-size:10.5px;color:var(--dim)">${realmName} · ${eraWon} / ${filteredList.length}</div>
+      </div>
+    `;
+  }
+  const hoverCard = document.getElementById("map-hover-card");
+  pinsG.querySelectorAll(".pin").forEach(pin => {
+    const id = +pin.dataset.id;
+    const b = BATTLES.find(x => x.id === id);
+    const h = BIBLICAL_HEROES[b.heroId];
+    pin.addEventListener("mouseenter", (e) => {
+      BiblicalAudio.playHarpNote(587.33, 0.2, 0, 0.04);
+      hoverCard.innerHTML = `
+        <div style="color:var(--accent);font-weight:800;font-size:13.5px">#${b.id} ${T(b.nameZh, b.nameEn)}</div>
+        <div style="color:#ffe180;font-size:11px;margin:2px 0">📖 ${T(b.ref, b.enRef)} ｜ ${T(b.formationZh, b.formationEn)}</div>
+        <div style="color:#75d4a9;font-size:11px;margin-bottom:4px">👑 ${T(h.name, h.enName)} (LDR:${h.ldr} WAR:${h.war} FAI:${h.fai})</div>
+        <div style="color:#ff9c9c;font-size:11px;margin-bottom:4px">⚔️ ${T(b.foeZh, b.foeEn)}</div>
+        <div style="color:var(--text);font-size:11.5px;line-height:1.45">「${langMode === "en" ? b.quoteEn : b.quoteZh}」</div>
+        ${langMode === "bi" ? `<div style="color:#b8cde0;font-size:10.5px;font-style:italic;margin-top:2px">"${b.quoteEn}"</div>` : ""}
+      `;
+      hoverCard.classList.add("visible");
+      const wrapRect = document.getElementById("map-wrap").getBoundingClientRect();
+      const x = Math.min(wrapRect.width - 310, Math.max(12, e.clientX - wrapRect.left + 14));
+      const y = Math.min(wrapRect.height - 150, Math.max(12, e.clientY - wrapRect.top - 20));
+      hoverCard.style.left = x + "px";
+      hoverCard.style.top = y + "px";
+    });
+    pin.addEventListener("mouseleave", () => hoverCard.classList.remove("visible"));
+    pin.addEventListener("click", () => { if (!mapDragMoved) openBriefing(b); });
+  });
+
+  listEl.querySelectorAll(".bl-item").forEach(btn => {
+    const id = +btn.dataset.id;
+    const b = BATTLES.find(x => x.id === id);
+    btn.addEventListener("mouseenter", () => {
+      const p = pinsG.querySelector(`.pin[data-id="${id}"]`);
+      if (p) p.classList.add("lit");
+    });
+    btn.addEventListener("mouseleave", () => {
+      const p = pinsG.querySelector(`.pin[data-id="${id}"]`);
+      if (p) p.classList.remove("lit");
+    });
+    btn.addEventListener("click", () => openBriefing(b));
+  });
+}
+
+/* ============ 5. 畫面二：三國志8軍議廳與導讀 ============ */
+function showScreen(id) {
+  for (const s of ["screen-map", "screen-brief", "screen-game"]) {
+    document.getElementById(s).classList.toggle("hidden", s !== id);
+  }
+}
+
+function openBriefing(battle) {
+  BiblicalAudio.playHarpChord([293.66, 369.99, 440], 0.07);
+  BiblicalAudio.startBGM(battle.theater);
+  showScreen("screen-brief");
+  document.body.className = `${battle.theme || "theme-map"} lang-${langMode}`;
+  const hero = BIBLICAL_HEROES[battle.heroId];
+  const rb = getRelicBonuses();
+
+  let miniCells = "";
+  const pMap = new Map(battle.player.map(u => [`${u.r},${u.c}`, u]));
+  const aMap = new Map(battle.ai.map(u => [`${u.r},${u.c}`, u]));
+  for (let r = 0; r < battle.rows; r++) {
+    for (let c = 0; c < battle.cols; c++) {
+      const t = battle.terrain[r][c];
+      const pu = pMap.get(`${r},${c}`), au = aMap.get(`${r},${c}`);
+      let inner = "";
+      if (pu) inner = `<div class="mini-unit player">${pieceIcon(pu.type)}</div>`;
+      else if (au) inner = `<div class="mini-unit ai">${pieceIcon(au.type)}</div>`;
+      miniCells += `<div class="mini-cell" style="${terrainTileStyle(t)}">${inner}</div>`;
+    }
+  }
+
+  const unlockedRelics = RELICS.filter(r => userStats.wonIds.length >= r.need);
+  const relicsHtml = unlockedRelics.slice(0, 6).map(r => {
+    const sel = userStats.equippedRelics.includes(r.id) ? "selected" : "";
+    return `<div class="relic-slot-card ${sel}" data-rid="${r.id}">
+      <div class="lc-title">${r.icon} ${T(r.name, r.en)}</div>
+      <div class="lc-desc">${T(r.bonusDesc, r.enBonus)}</div>
+    </div>`;
+  }).join("");
+
+  const body = document.getElementById("brief-body");
+  body.innerHTML = `
+    <div style="max-width:1280px;margin:0 auto">
+      <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px">
+        <h2 style="font-size:26px;color:var(--accent)">📜 #${battle.id} ${battle.nameZh} <span class="en-sub">${battle.nameEn}</span></h2>
+        <span style="color:var(--dim);font-size:13px">《${T(battle.ref, battle.enRef)}》</span>
+      </div>
+      <div style="color:var(--dim);font-size:13px;margin-bottom:14px">
+        👑 ${T("我方領袖", "Commander")}：<b style="color:#75d4a9">${T(hero.name, hero.enName)}</b> ⚔️ ${T("歷史對敵", "Enemy")}：<b style="color:#eb7a7a">${T(battle.foeZh, battle.foeEn)}</b> ｜ 📐 ${T(battle.formationZh, battle.formationEn)}
+      </div>
+
+      <div class="scripture-quote-banner">
+        「${battle.quoteZh}」
+        <span class="en-verse">"${battle.quoteEn}"</span>
+        <small>—— ${T(battle.ref, battle.enRef)}</small>
+      </div>
+
+      <div class="brief-cols">
+        <div>
+          <div class="brief-card">
+            <h3>👑 ${T("主將三國志8能力評鑑", "Commander RTK8 Attributes")}：${T(hero.name, hero.enName)}</h3>
+            <div class="rtk-hero-box">
+              <div class="hero-portrait-frame">${heroPortraitHtml(hero.id)}</div>
+              ${renderRadarSvg({ ldr: hero.ldr + rb.heroBoost, war: hero.war + rb.heroBoost, int: hero.int + rb.heroBoost, fai: hero.fai + rb.heroBoost, cha: hero.cha + rb.heroBoost })}
+              <div style="flex:1;min-width:190px">
+                <div style="font-size:12.5px;color:#ffe180;font-weight:700">${T(hero.title, hero.enTitle)}</div>
+                <div class="rtk-stats-grid">
+                  <div class="rtk-stat-cell"><span class="st-lbl">統率 LDR</span><span class="st-val">${hero.ldr + rb.heroBoost}</span></div>
+                  <div class="rtk-stat-cell"><span class="st-lbl">武力 WAR</span><span class="st-val">${hero.war + rb.heroBoost}</span></div>
+                  <div class="rtk-stat-cell"><span class="st-lbl">智力 INT</span><span class="st-val">${hero.int + rb.heroBoost}</span></div>
+                  <div class="rtk-stat-cell"><span class="st-lbl">信仰 FAI</span><span class="st-val">${hero.fai + rb.heroBoost}</span></div>
+                  <div class="rtk-stat-cell"><span class="st-lbl">魅力 CHA</span><span class="st-val">${hero.cha + rb.heroBoost}</span></div>
+                </div>
+                <div style="font-size:12px;color:var(--text);line-height:1.55">
+                  <b>${T(hero.skillName, hero.skillEn)}：</b>${T(hero.skillDesc, hero.skillDescEn)}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="brief-card">
+            <h3>👑 ${T("裝備聖物軍裝 (可選 2 件)", "Equip Biblical Relics (Max 2)")}</h3>
+            <div class="relic-pick">${relicsHtml}</div>
+          </div>
+
+          <div class="brief-card">
+            <h3>🛡️ ${T("戰前軍制方針", "Pre-Battle Doctrine")}</h3>
+            <div class="loadout-pick">
+              <div class="loadout-card ${selectedLoadout==="standard"?"selected":""}" data-lo="standard">
+                <div class="lc-title">⚖️ ${T("聖所正統編制", "Balanced Host")}</div>
+                <div class="lc-desc">${T("起始 4 信心，全軍攻防均衡，經驗值+20%。", "4 Faith, balanced ATK/DEF, +20% EXP.")}</div>
+              </div>
+              <div class="loadout-card ${selectedLoadout==="faith"?"selected":""}" data-lo="faith">
+                <div class="lc-title">✨ ${T("信心代求編制", "Prayer & Miracles")}</div>
+                <div class="lc-desc">${T("起始 7 信心！開局即可呼求神蹟分海、降嗎哪或日頭停留。", "Start with 7 Faith for immediate Miracles!")}</div>
+              </div>
+              <div class="loadout-card ${selectedLoadout==="praise"?"selected":""}" data-lo="praise">
+                <div class="lc-title">📯 ${T("頌讚護盾編制", "Praise Phalanx")}</div>
+                <div class="lc-desc">${T("全體前鋒開局自動獲得神聖護盾並提升士氣 +20！", "All allies start with Divine Shield & +20 Morale.")}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="brief-card">
+            <h3>🗺️ ${T("戰場地形與勝利目標", "Battlefield & Objectives")} (${battle.rows}×${battle.cols})</h3>
+            <div class="mini-preview-wrap">
+              <div class="mini-board-grid" style="grid-template-columns:repeat(${battle.cols}, 23px)">${miniCells}</div>
+              <div style="width:100%;font-size:12px;color:var(--text);white-space:pre-line;background:rgba(0,0,0,.32);padding:9px 11px;border-radius:5px;border:1px solid var(--line)">${langMode==="en" ? battle.objective.textEn : (langMode==="zh" ? battle.objective.textZh : battle.objective.textZh + "\n" + battle.objective.textEn)}</div>
+            </div>
+          </div>
+
+          <div class="brief-card">
+            <h3>🔥 ${T("選擇歷史試煉難度", "Select Difficulty")}</h3>
+            <div class="ai-pick">
+              <div class="ai-card ${selectedDifficulty===1?"selected":""}" data-diff="1">
+                <div class="ai-name">🌱 ${T("曠野慕道", "Pilgrim")} ★☆☆</div>
+                <div class="ai-desc">${T("輕鬆體驗聖經史詩與雙語學習。", "Story-focused & educational.")}</div>
+              </div>
+              <div class="ai-card ${selectedDifficulty===2?"selected":""}" data-diff="2">
+                <div class="ai-name">🛡️ ${T("剛強勇士", "Valiant")} ★★☆</div>
+                <div class="ai-desc">${T("敵陣善用夾擊與地形，極具挑戰！", "Tactical flanking & terrain play.")}</div>
+              </div>
+              <div class="ai-card ${selectedDifficulty===3?"selected":""}" data-diff="3">
+                <div class="ai-name">👑 ${T("雲彩得勝者", "Conqueror")} ★★★</div>
+                <div class="ai-desc">${T("敵帥屬性強化，考驗三國志8級謀略！", "High-stakes boss stats & smart AI.")}</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="text-align:center;margin-top:14px">
+            <button class="btn big" id="btn-start-battle">📯 ${T("吹角出征 · 展開對局", "Sound the Shofar · Start Battle")}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  body.querySelectorAll(".relic-slot-card").forEach(el => {
+    el.addEventListener("click", () => {
+      BiblicalAudio.playHarpNote(523.25, 0.25);
+      const rid = el.dataset.rid;
+      const idx = userStats.equippedRelics.indexOf(rid);
+      if (idx >= 0) {
+        userStats.equippedRelics.splice(idx, 1);
+      } else {
+        if (userStats.equippedRelics.length >= 2) userStats.equippedRelics.shift();
+        userStats.equippedRelics.push(rid);
+      }
+      saveUserStats();
+      body.querySelectorAll(".relic-slot-card").forEach(c => c.classList.toggle("selected", userStats.equippedRelics.includes(c.dataset.rid)));
+    });
+  });
+
+  body.querySelectorAll(".loadout-card").forEach(el => {
+    el.addEventListener("click", () => {
+      BiblicalAudio.playHarpNote(440, 0.3);
+      selectedLoadout = el.dataset.lo;
+      body.querySelectorAll(".loadout-card").forEach(c => c.classList.toggle("selected", c === el));
+    });
+  });
+  body.querySelectorAll(".ai-card").forEach(el => {
+    el.addEventListener("click", () => {
+      BiblicalAudio.playHarpNote(523.25, 0.3);
+      selectedDifficulty = +el.dataset.diff;
+      body.querySelectorAll(".ai-card").forEach(c => c.classList.toggle("selected", c === el));
+    });
+  });
+  document.getElementById("btn-start-battle").addEventListener("click", () => startBattle(battle));
+  const topStart = document.getElementById("btn-start-battle-top");
+  if (topStart) topStart.onclick = () => startBattle(battle);
+}
+
+/* ============ 6. 戰局啟動與單位實體化 ============ */
+function spawnUnit(spec, side, difficulty, relicBonuses) {
+  const def = PIECE_DEFS[spec.type] || PIECE_DEFS.infantry;
+  let hp = def.hp;
+  let atk = def.atk;
+  let defVal = def.def;
+  let morale = 80;
+
+  if (side === "player") {
+    hp += relicBonuses.hpFlat;
+    atk = Math.round(atk * (1 + relicBonuses.atkPct));
+    defVal = Math.round(defVal * (1 + relicBonuses.defPct));
+    morale = Math.min(100, morale + relicBonuses.morale + (selectedLoadout === "praise" ? 20 : 0));
+    if (spec.heroId) { hp += 45; atk += 8; defVal += 6; }
+  } else {
+    const mult = difficulty === 1 ? 0.88 : (difficulty === 3 ? 1.18 : 1.0);
+    hp = Math.round(hp * mult);
+    atk = Math.round(atk * mult);
+    defVal = Math.round(defVal * mult);
+    if (def.isKing) { hp += 50; atk += 6; defVal += 5; }
+  }
+
+  return {
+    type: spec.type,
+    side,
+    r: spec.r, c: spec.c,
+    startR: spec.r, startC: spec.c,
+    hp, maxHp: hp,
+    atk, def: defVal,
+    morale,
+    lv: 1, exp: 0,
+    heroId: spec.heroId || null,
+    foeName: spec.foeName || null,
+    foeEn: spec.foeEn || null,
+    entrenched: side === "player" ? (selectedLoadout === "praise" || !!spec.heroId || relicBonuses.startShield) : !!def.isKing,
+    hasMoved: false,
+    hasActed: false
+  };
+}
+
+function startBattle(battle) {
+  BiblicalAudio.playShofar();
+  BiblicalAudio.startBGM(battle.theater);
+  showScreen("screen-game");
+  document.body.className = `${battle.theme || "theme-map"} lang-${langMode}`;
+  const bCopy = JSON.parse(JSON.stringify(battle));
+  const rb = getRelicBonuses();
+
+  state = {
+    battle: bCopy,
+    rows: bCopy.rows,
+    cols: bCopy.cols,
+    board: Array.from({ length: bCopy.rows }, () => Array(bCopy.cols).fill(null)),
+    turn: "player",
+    turnNum: 1,
+    faith: Math.min(10, (selectedLoadout === "faith" ? 7 : 4) + rb.faithStart),
+    heroSkillUsed: false,
+    duelUsed: false,
+    extraTurnPending: false,
+    showThreat: false,
+    pendingSkillUnit: null,
+    hintMove: null,
+    selected: null,
+    legal: [],
+    attackTargets: [],
+    lastMove: null,
+    captured: { player: [], ai: [] },
+    historyStack: [],
+    over: false,
+    busy: false
+  };
+
+  for (const u of bCopy.player) state.board[u.r][u.c] = spawnUnit(u, "player", selectedDifficulty, rb);
+  for (const u of bCopy.ai) state.board[u.r][u.c] = spawnUnit(u, "ai", selectedDifficulty, rb);
+
+  document.getElementById("game-title").textContent = `📜 #${bCopy.id} ${T(bCopy.nameZh, bCopy.nameEn)}`;
+  document.getElementById("battle-log").innerHTML = "";
+  addLog(`🕯️ ${T(bCopy.ref, bCopy.enRef)}：「${langMode === "en" ? bCopy.quoteEn : bCopy.quoteZh}」`, "good");
+  addLog(`⚔️ ${T(BIBLICAL_HEROES[bCopy.heroId].name, BIBLICAL_HEROES[bCopy.heroId].enName)} vs ${T(bCopy.foeZh, bCopy.foeEn)}！`, "cap");
+
+  buildBoard();
+  updateAllPanels();
+  renderSelectedUnitCard(null);
+}
+
+function addLog(msg, cls = "") {
+  const box = document.getElementById("battle-log");
+  if (!box) return;
+  const div = document.createElement("div");
+  div.className = `lg ${cls}`;
+  div.textContent = msg;
+  box.prepend(div);
+}
+
+/* ============ 7. 棋盤渲染與點擊互動 ============ */
+function buildBoard() {
+  const st = state;
+  if (!st) return;
+  const boardEl = document.getElementById("board");
+  const sq = Math.min(64, Math.floor((window.innerHeight - 225) / st.rows));
+  boardEl.style.setProperty("--sq", sq + "px");
+  boardEl.style.gridTemplateColumns = `repeat(${st.cols}, var(--sq))`;
+
+  document.getElementById("row-labels").innerHTML = Array.from({ length: st.rows }, (_, r) =>
+    `<span style="height:${sq}px">${st.rows - r}</span>`).join("");
+  document.getElementById("col-labels").innerHTML = Array.from({ length: st.cols }, (_, c) =>
+    `<span style="width:${sq}px">${String.fromCharCode(65 + c)}</span>`).join("");
+
+  const threats = st.showThreat ? computeThreatSet(st, "ai") : new Set();
+  const edge = st.battle.targetEdge || "north";
+  const isEvacEdge = (r, c) => {
+    if (st.battle.objective.kind !== "evacuate" && st.battle.objective.kind !== "breakthrough") return false;
+    if (edge === "east") return c === st.cols - 1;
+    if (edge === "west") return c === 0;
+    if (edge === "south") return r === st.rows - 1;
+    return r === 0;
+  };
+
+  let html = "";
+  for (let r = 0; r < st.rows; r++) {
+    for (let c = 0; c < st.cols; c++) {
+      const t = terrAt(st, r, c);
+      const tCls = TERR_CLASS[t] || "t-p";
+      const isSel = st.selected && st.selected.r === r && st.selected.c === c;
+      const legMove = st.legal.find(m => m.r === r && m.c === c);
+      const legAtk = st.attackTargets.find(m => m.r === r && m.c === c);
+      const isLast = st.lastMove && ((st.lastMove.fr === r && st.lastMove.fc === c) || (st.lastMove.tr === r && st.lastMove.tc === c));
+      const isHintFrom = st.hintMove && st.hintMove.fr === r && st.hintMove.fc === c;
+      const isHintTo = st.hintMove && st.hintMove.tr === r && st.hintMove.tc === c;
+
+      let cls = `cell ${tCls}`;
+      if (isEvacEdge(r, c)) cls += " zone-evac";
+      if (isSel) cls += " sel";
+      if (st.pendingSkillUnit && legAtk) cls += " skill-target";
+      else if (legAtk) cls += " legalcap";
+      else if (legMove) cls += " legal";
+      if (isLast) cls += " lastmove";
+      if (threats.has(`${r},${c}`)) cls += " enemy-threat";
+      if (isHintFrom) cls += " hint-from";
+      if (isHintTo) cls += " hint-to";
+
+      let mark = "";
+      if (t === "F") mark = `<span class="mark" title="以便以謝標竿 / Ebenezer">📜</span>`;
+      else if (t === "H" || t === "B") mark = `<span class="mark">⛺</span>`;
+
+      const p = st.board[r][c];
+      let pieceHtml = "";
+      if (p) {
+        const heroMeta = p.heroId ? BIBLICAL_HEROES[p.heroId] : null;
+        const foeBoss = p.foeName || (p.side === "ai" && PIECE_DEFS[p.type].isKing ? st.battle.foeZh : null);
+        let tagHtml = "";
+        if (heroMeta) tagHtml = `<span class="hero-tag">👑${heroMeta.name.slice(0, 4)}</span>`;
+        else if (foeBoss) tagHtml = `<span class="hero-tag">${foeBoss.split(/[與之]/)[0].slice(0, 5)}</span>`;
+
+        const hpPct = Math.max(0, Math.min(100, Math.round((p.hp / p.maxHp) * 100)));
+        const shieldBadge = p.entrenched ? `<span class="entrench-badge" title="Divine Shield">🛡️</span>` : "";
+        const lvBadge = `<span class="unit-lv-badge">${p.lv}</span>`;
+        const actedCls = (p.side === "player" && p.hasActed) ? "acted" : "";
+        const movCls = (p.side === "player" && st.turn === "player" && !p.hasActed) ? "movable" : "";
+
+        pieceHtml = `<div class="piece ${p.side} ${heroMeta ? "is-hero" : ""} ${foeBoss ? "is-foe-boss" : ""} ${actedCls} ${movCls}">
+          <div class="piece-frame">${pieceArtworkHtml(p.type, p.heroId, p.side, st.battle)}</div>
+          ${tagHtml}${lvBadge}${shieldBadge}
+          <div class="unit-hp-bar"><div class="unit-hp-fill ${hpPct < 35 ? "low" : ""}" style="width:${hpPct}%"></div></div>
+        </div>`;
+      }
+
+      html += `<div class="${cls}" data-r="${r}" data-c="${c}">${terrainTileSvg(t)}${mark}${pieceHtml}</div>`;
+    }
+  }
+  boardEl.innerHTML = html;
+  paintContinuousBattlefield(document.getElementById("terrain-canvas"), st.battle, sq);
+  VFX.resize(sq * st.cols, sq * st.rows);
+
+  const hoverPill = document.getElementById("terrain-hover-pill");
+  boardEl.querySelectorAll(".cell").forEach(cell => {
+    const r = +cell.dataset.r, c = +cell.dataset.c;
+    cell.addEventListener("click", () => onCellClick(r, c));
+    cell.addEventListener("mouseenter", () => {
+      if (!hoverPill || !state) return;
+      const t = TERRAIN[terrAt(state, r, c)] || TERRAIN["."];
+      hoverPill.textContent = `⛰️ ${coordName(state, r, c)} · ${T(t.name, t.en)} (${t.def >= 0 ? "+" : ""}${t.def}% DEF) — ${T(t.desc, t.enDesc)}`;
+    });
+  });
+}
+
+async function onCellClick(r, c) {
+  const st = state;
+  if (!st || st.over || st.busy || st.turn !== "player") return;
+  st.hintMove = null;
+
+  // 若正等待戰法目標點選
+  if (st.pendingSkillUnit) {
+    const targetAtk = st.attackTargets.find(m => m.r === r && m.c === c);
+    const u = st.pendingSkillUnit;
+    st.pendingSkillUnit = null;
+    if (targetAtk) {
+      await executeUnitTacticOnTarget(u, r, c);
+      return;
+    }
+  }
+
+  // 若點選合法攻擊目標
+  const atkTarget = st.attackTargets.find(m => m.r === r && m.c === c);
+  if (st.selected && atkTarget && !st.selected.hasActed) {
+    await executeAttack(st.selected, r, c);
+    return;
+  }
+
+  // 若點選合法移動格
+  const moveTarget = st.legal.find(m => m.r === r && m.c === c);
+  if (st.selected && moveTarget && !st.selected.hasMoved) {
+    await executeMarch(st.selected, r, c, moveTarget.path);
+    return;
+  }
+
+  // 點選棋子檢視與選中
+  const p = st.board[r][c];
+  if (p && p.side === "player") {
+    BiblicalAudio.playHarpNote(440 + (7 - r) * 30, 0.35);
+    st.selected = p;
+    st.legal = p.hasMoved ? [] : computeReachableMoves(st, p);
+    st.attackTargets = p.hasActed ? [] : computeAttackTargets(st, p);
+    buildBoard();
+    renderSelectedUnitCard(p);
+  } else if (p && p.side === "ai") {
+    BiblicalAudio.playHarpNote(293.66, 0.3);
+    st.selected = null;
+    st.legal = [];
+    st.attackTargets = [];
+    buildBoard();
+    renderSelectedUnitCard(p);
+  } else {
+    st.selected = null;
+    st.legal = [];
+    st.attackTargets = [];
+    buildBoard();
+    renderSelectedUnitCard(null);
+  }
+}
+
+/* ============ 8. 行軍動畫與三國志8戰鬥計算 ============ */
+function saveSnapshot() {
+  state.historyStack.push(JSON.stringify({
+    terrain: state.battle.terrain,
+    board: state.board,
+    turnNum: state.turnNum,
+    faith: state.faith,
+    heroSkillUsed: state.heroSkillUsed,
+    duelUsed: state.duelUsed,
+    captured: state.captured
+  }));
+  if (state.historyStack.length > 10) state.historyStack.shift();
+}
+
+async function executeMarch(p, tr, tc, path) {
+  const st = state;
+  if (st.board[tr][tc]) return;
+  saveSnapshot();
+  st.busy = true;
+  const fr = p.r, fc = p.c;
+  const def = PIECE_DEFS[p.type];
+  BiblicalAudio.playMarch(def.domain);
+
+  st.board[fr][fc] = null;
+  if (path && path.length > 0) {
+    for (const step of path) {
+      const occupant = st.board[step.r][step.c];
+      p.r = step.r; p.c = step.c;
+      if (!occupant) st.board[step.r][step.c] = p;
+      buildBoard();
+      if (occupant) VFX.addRing(step.r, step.c, "#ffe688", 24);
+      VFX.addParticles(step.r, step.c, def.domain === "water" ? "#7cdfff" : "#d9c287", 5);
+      await new Promise(res => setTimeout(res, 75));
+      if (!occupant) st.board[step.r][step.c] = null;
+    }
+  }
+  p.r = tr; p.c = tc;
+  st.board[tr][tc] = p;
+
+  p.hasMoved = true;
+  st.lastMove = { fr, fc, tr, tc };
+
+  const tChar = terrAt(st, tr, tc);
+  if (tChar === "x" && !def.ignoreMine && def.domain !== "air") {
+    p.hp = Math.max(1, p.hp - 15);
+    VFX.addText(tr, tc, "-15 荊棘!", "#ff7878");
+    addLog(`🌵 ${T(def.name, def.en)} 誤觸荊棘網羅受損 15 HP！`, "warn");
+  } else if (tChar === "x" && def.ignoreMine) {
+    const rows = st.battle.terrain.map(r => r.split(""));
+    rows[tr][tc] = ".";
+    st.battle.terrain = rows.map(r => r.join(""));
+    VFX.addParticles(tr, tc, "#9cf0be", 10);
+    addLog(`🧱 ${T(def.name, def.en)} 清除了 ${coordName(st, tr, tc)} 的荊棘！`, "good");
+  }
+
+  if (tChar === "a") {
+    BiblicalAudio.playMiracleChime();
+    st.faith = Math.min(10, st.faith + 2);
+    p.morale = Math.min(100, p.morale + 15);
+    p.entrenched = true;
+    VFX.addRing(tr, tc, "#ffe180");
+    VFX.addText(tr, tc, "+2 Faith!", "#68d8f5");
+    addLog(`🔥 在祭壇 ${coordName(st, tr, tc)} 獻祭禱告！+2 信心與神聖護盾！`, "good");
+  }
+
+  // 兵晉升檢查（信心門徒抵達敵方邊緣）
+  const edge = st.battle.targetEdge || "north";
+  const reachedFar = (edge === "east" && tc === st.cols - 1) || (edge === "west" && tc === 0) || (edge === "south" && tr === st.rows - 1) || (edge === "north" && tr === 0);
+  if (p.type === "infantry" && reachedFar) {
+    BiblicalAudio.playLevelUp();
+    p.type = "td";
+    p.atk += 18; p.maxHp += 25; p.hp += 25; p.entrenched = true;
+    VFX.addRing(tr, tc, "#ffe688");
+    VFX.addText(tr, tc, "PROMOTE!", "#ffe688", 16);
+    addLog(`🕊️ 信心門徒抵達終點，晉升為「聖靈寶劍真道」！`, "good");
+  }
+
+  // 重新計算移動後的可攻擊目標
+  st.legal = [];
+  st.attackTargets = computeAttackTargets(st, p);
+  st.busy = false;
+  buildBoard();
+  updateAllPanels();
+  renderSelectedUnitCard(p);
+  checkVictoryAfterAction();
+}
+
+function getHeroAuraBonus(st, unit) {
+  const king = findKing(st, unit.side);
+  if (!king) return 0;
+  if (manhattan(unit.r, unit.c, king.r, king.c) <= 2) {
+    const h = unit.heroId || king.heroId ? BIBLICAL_HEROES[king.heroId] : null;
+    return h ? (0.12 + (h.ldr - 75) * 0.002) : 0.12;
+  }
+  return 0;
+}
+
+function findFlankingAllies(st, attacker, target) {
+  const allies = [];
+  for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+    const nr = target.r + dr, nc = target.c + dc;
+    if (!inBounds(st, nr, nc)) continue;
+    const occ = st.board[nr][nc];
+    if (occ && occ.side === attacker.side && occ !== attacker) allies.push(occ);
+  }
+  return allies;
+}
+
+function calcDamage(st, att, defUnit, mult = 1.0, ignoreDefPct = 0) {
+  const attDef = PIECE_DEFS[att.type];
+  const rb = att.side === "player" ? getRelicBonuses() : { comboPct: 0 };
+  const dayIdx = (st.turnNum - 1) % 7;
+
+  let rawAtk = att.atk * (1 + getHeroAuraBonus(st, att));
+  if (att.morale >= 85) rawAtk *= 1.15;
+  else if (att.morale < 35) rawAtk *= 0.85;
+
+  if (attDef.counter && attDef.counter.includes(defUnit.type)) rawAtk *= 1.28;
+  if (dayIdx === 1 && (attDef.domain === "air" || attDef.rng > 1)) rawAtk *= 1.10;
+  if (dayIdx === 5 && attDef.domain === "land") rawAtk *= 1.12;
+
+  const flankers = findFlankingAllies(st, att, defUnit);
+  const hasCombo = flankers.length > 0;
+  if (hasCombo) rawAtk *= (1.25 + (rb.comboPct || 0));
+
+  const tDef = TERRAIN[terrAt(st, defUnit.r, defUnit.c)]?.def || 0;
+  let effectiveDef = defUnit.def * (1 + tDef / 100) * (1 - ignoreDefPct);
+  if (defUnit.morale < 35) effectiveDef *= 0.75;
+
+  let dmg = Math.max(12, Math.round((rawAtk * mult) - effectiveDef * 0.42));
+  const critChance = (dayIdx === 0 ? 0.22 : 0.12) + (att.morale >= 90 ? 0.08 : 0);
+  const isCrit = Math.random() < critChance;
+  if (isCrit) dmg = Math.round(dmg * 1.4);
+
+  return { dmg, isCrit, hasCombo, flankers, isCounter: attDef.counter?.includes(defUnit.type) };
+}
+
+function awardExp(st, unit, amt) {
+  if (unit.side !== "player" || unit.hp <= 0) return;
+  const rb = getRelicBonuses();
+  const bonus = selectedLoadout === "standard" ? 1.2 : 1.0;
+  unit.exp += Math.round(amt * rb.expMult * bonus);
+  if (unit.exp >= 100 && unit.lv < 5) {
+    unit.exp -= 100;
+    unit.lv++;
+    unit.maxHp += 20;
+    unit.hp = Math.min(unit.maxHp, unit.hp + 25);
+    unit.atk += 5;
+    unit.def += 4;
+    BiblicalAudio.playLevelUp();
+    VFX.addRing(unit.r, unit.c, "#ffe688");
+    VFX.addText(unit.r, unit.c, `LV.${unit.lv}!`, "#ffe688", 16);
+    addLog(`⭐ 「${PIECE_DEFS[unit.type].name}」升至 Lv.${unit.lv}！（HP+20 ATK+5 DEF+4）`, "good");
+  }
+}
+
+async function executeAttack(att, tr, tc, mult = 1.0, ignoreDef = 0) {
+  const st = state;
+  const target = st.board[tr][tc];
+  if (!target) return;
+  saveSnapshot();
+  st.busy = true;
+
+  const attDef = PIECE_DEFS[att.type];
+  const defDef = PIECE_DEFS[target.type];
+
+  if (attDef.rng > 1 || attDef.domain === "air") {
+    BiblicalAudio.playRangedShot();
+    VFX.addProjectile(att.r, att.c, tr, tc, "#ffe180");
+    await new Promise(res => setTimeout(res, 180));
+  } else {
+    BiblicalAudio.playSlash();
+  }
+
+  // 若目標擁有神聖護盾，先抵銷50%傷害並擊碎護盾
+  const shieldBlocked = target.entrenched;
+  const calc = calcDamage(st, att, target, mult, ignoreDef);
+  let finalDmg = shieldBlocked ? Math.max(8, Math.round(calc.dmg * 0.45)) : calc.dmg;
+  if (shieldBlocked) target.entrenched = false;
+
+  if (calc.hasCombo) {
+    BiblicalAudio.playCombo();
+    for (const fl of calc.flankers) VFX.addBolt(fl.r, fl.c, tr, tc, "#ffe688");
+    VFX.addText(att.r, att.c, "⚡COMBO!", "#ffe688", 14);
+  }
+
+  VFX.addSlash(tr, tc, calc.isCrit ? "#ff6b6b" : "#fff2b0");
+  target.hp = Math.max(0, target.hp - finalDmg);
+  const rb = att.side === "player" ? getRelicBonuses() : { moraleDrain: 0 };
+  target.morale = Math.max(0, target.morale - 15 - (rb.moraleDrain || 0));
+
+  VFX.addText(tr, tc, `${calc.isCrit ? "CRIT " : ""}-${finalDmg}${shieldBlocked ? " 🛡️" : ""}`, calc.isCrit ? "#ff6b6b" : "#ffdf80", calc.isCrit ? 17 : 15);
+
+  const tgtName = target.foeName || T(defDef.name, defDef.en);
+  addLog(`⚔️ ${T(attDef.name, attDef.en)} 攻擊 ${tgtName} 造成 ${finalDmg} 傷害！${calc.hasCombo ? "【⚡連攜夾擊】" : ""}${calc.isCounter ? "【剋制】" : ""}`, "cap");
+
+  if (target.hp <= 0) {
+    st.board[tr][tc] = null;
+    st.captured[att.side].push(target.type);
+    VFX.addParticles(tr, tc, "#ff9f59", 18);
+    if (att.side === "player") {
+      st.faith = Math.min(10, st.faith + 1);
+      awardExp(st, att, 55);
+    }
+    addLog(`💥 「${tgtName}」已被擊破退場！`, "good");
+  } else {
+    if (att.side === "player") awardExp(st, att, 25);
+    // 反擊判斷：若射程覆蓋且非不可反擊單位
+    const dist = manhattan(att.r, att.c, tr, tc);
+    if (!defDef.noAttack && dist <= defDef.rng && target.hp > 0) {
+      await new Promise(res => setTimeout(res, 220));
+      BiblicalAudio.playSlash();
+      const counterCalc = calcDamage(st, target, att, 0.55, 0);
+      const cBlocked = att.entrenched;
+      const cDmg = cBlocked ? Math.max(5, Math.round(counterCalc.dmg * 0.45)) : counterCalc.dmg;
+      if (cBlocked) att.entrenched = false;
+      att.hp = Math.max(0, att.hp - cDmg);
+      VFX.addSlash(att.r, att.c, "#ff9999");
+      VFX.addText(att.r, att.c, `反擊 -${cDmg}`, "#ff9494", 13);
+      if (att.hp <= 0) {
+        st.board[att.r][att.c] = null;
+        st.captured[target.side].push(att.type);
+        addLog(`⚠️ 「${T(attDef.name, attDef.en)}」在反擊中重創退場！`, "warn");
+      }
+    }
+  }
+
+  att.hasMoved = true;
+  att.hasActed = true;
+  st.selected = null;
+  st.legal = [];
+  st.attackTargets = [];
+  st.busy = false;
+  buildBoard();
+  updateAllPanels();
+  renderSelectedUnitCard(null);
+  checkVictoryAfterAction();
+}
+
+/* ============ 9. 兵種戰法技能與英雄論道單挑 (RTK8 Duel) ============ */
+async function executeUnitTacticOnTarget(u, tr, tc) {
+  const st = state;
+  const def = PIECE_DEFS[u.type];
+  if (st.faith < def.tacticCost) return;
+  st.faith -= def.tacticCost;
+
+  if (def.tacticType === "burst") {
+    VFX.addRing(u.r, u.c, "#ffaa44");
+    await executeAttack(u, tr, tc, 1.6, 0.25);
+  } else if (def.tacticType === "pierce") {
+    VFX.addRing(u.r, u.c, "#68d8f5");
+    await executeAttack(u, tr, tc, 1.45, 0.75);
+  } else if (def.tacticType === "snare") {
+    const tgt = st.board[tr][tc];
+    if (tgt) tgt.morale = Math.max(0, tgt.morale - 40);
+    VFX.addRing(tr, tc, "#8ceeff");
+    await executeAttack(u, tr, tc, 1.2, 0);
+  } else if (def.tacticType === "aoe") {
+    BiblicalAudio.playMiracleChime();
+    const hits = [[tr, tc], [tr - 1, tc], [tr + 1, tc], [tr, tc - 1], [tr, tc + 1]];
+    for (const [hr, hc] of hits) {
+      if (!inBounds(st, hr, hc)) continue;
+      const occ = st.board[hr][hc];
+      if (occ && occ.side === "ai") {
+        const dmg = 42;
+        occ.hp = Math.max(0, occ.hp - dmg);
+        VFX.addParticles(hr, hc, "#ffb84d", 12);
+        VFX.addText(hr, hc, `-${dmg} 🔥`, "#ffae42");
+        if (occ.hp <= 0) {
+          st.board[hr][hc] = null;
+          st.captured.player.push(occ.type);
+        }
+      }
+    }
+    if (u.type === "kamikaze") u.entrenched = true;
+    u.hasActed = true; u.hasMoved = true;
+    awardExp(st, u, 40);
+    addLog(`🔥 「${T(def.name, def.en)}」施放【${T(def.tacticName, def.tacticEn)}】烈焰橫掃敵陣！`, "good");
+    st.selected = null; st.legal = []; st.attackTargets = [];
+    buildBoard(); updateAllPanels(); renderSelectedUnitCard(null);
+    checkVictoryAfterAction();
+  }
+}
+
+function triggerUnitSelfTactic(u) {
+  const st = state;
+  const def = PIECE_DEFS[u.type];
+  if (st.faith < def.tacticCost || u.hasActed) return;
+  saveSnapshot();
+  st.faith -= def.tacticCost;
+  const rb = getRelicBonuses();
+  const hMult = 1 + rb.healPct;
+
+  if (def.tacticType === "shield") {
+    BiblicalAudio.playMiracleChime();
+    u.entrenched = true;
+    u.hp = Math.min(u.maxHp, u.hp + Math.round(25 * hMult));
+    VFX.addRing(u.r, u.c, "#68d8f5");
+    if (u.type === "tank") {
+      for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+        const nr = u.r + dr, nc = u.c + dc;
+        if (inBounds(st, nr, nc) && st.board[nr][nc]?.side === "player") {
+          st.board[nr][nc].entrenched = true;
+          VFX.addText(nr, nc, "🛡️SHIELD", "#68d8f5", 12);
+        }
+      }
+    }
+    addLog(`🛡️ 「${T(def.name, def.en)}」施展【${T(def.tacticName, def.tacticEn)}】！`, "good");
+  } else if (def.tacticType === "rally" || def.tacticType === "heal" || def.tacticType === "heal_aoe" || def.tacticType === "anthem") {
+    BiblicalAudio.playHarpChord([440, 554.37, 659.25, 880], 0.06);
+    const range = def.tacticType === "heal" ? 1 : 2;
+    const healAmt = Math.round((def.tacticType === "heal_aoe" ? 40 : 30) * hMult);
+    for (const ally of piecesOf(st, "player")) {
+      if (manhattan(u.r, u.c, ally.r, ally.c) <= range) {
+        ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
+        ally.morale = Math.min(100, ally.morale + 25);
+        if (u.type === "flagship") ally.entrenched = true;
+        VFX.addParticles(ally.r, ally.c, "#72f59a", 10);
+        VFX.addText(ally.r, ally.c, `+${healAmt} HP`, "#72f59a", 13);
+      }
+    }
+    addLog(`🎵 「${T(def.name, def.en)}」施展【${T(def.tacticName, def.tacticEn)}】醫治並激勵全軍！`, "good");
+  } else if (def.tacticType === "fortify") {
+    BiblicalAudio.playShofar();
+    const rows = st.battle.terrain.map(r => r.split(""));
+    if (rows[u.r][u.c] !== "H" && rows[u.r][u.c] !== "F") rows[u.r][u.c] = "t";
+    st.battle.terrain = rows.map(r => r.join(""));
+    for (const [dr, dc] of [[0,0],[-1,0],[1,0],[0,-1],[0,1]]) {
+      const nr = u.r + dr, nc = u.c + dc;
+      if (inBounds(st, nr, nc) && st.board[nr][nc]?.side === "player") {
+        const a = st.board[nr][nc];
+        a.hp = Math.min(a.maxHp, a.hp + Math.round(30 * hMult));
+        VFX.addText(nr, nc, "+30 HP", "#72f59a");
+      }
+    }
+    addLog(`🧱 修垣巧匠築起守望石牆並修護友軍！`, "good");
+  }
+
+  u.hasActed = true; u.hasMoved = true;
+  awardExp(st, u, 30);
+  st.selected = null; st.legal = []; st.attackTargets = [];
+  buildBoard(); updateAllPanels(); renderSelectedUnitCard(null);
+}
+
+/* ============ 10. 三國志8 信心論道 / 英雄單挑系統 ============ */
+function startHeroDuel(heroUnit, bossUnit) {
+  if (!state || state.duelUsed || state.over) return;
+  const hero = BIBLICAL_HEROES[heroUnit.heroId];
+  let round = 1, pScore = 0, aScore = 0;
+
+  const renderDuel = (msg = "") => {
+    openModal(`
+      <h2>⚔️ ${T("三國志8式 · 信心論道與英傑單挑", "Heroic Duel & Theological Debate")}</h2>
+      <div class="duel-arena">
+        <div class="duel-side">
+          <div class="hero-portrait-frame" style="margin:0 auto 6px">${heroPortraitHtml(hero.id)}</div>
+          <b style="color:#75d4a9">${T(hero.name, hero.enName)}</b>
+          <div style="font-size:11px;color:#ffe180">WAR:${hero.war} · INT:${hero.int} · FAI:${hero.fai}</div>
+          <div style="font-size:18px;font-weight:900;color:var(--good);margin-top:4px">${pScore} 勝</div>
+        </div>
+        <div class="duel-vs">VS<div style="font-size:11px;color:var(--dim)">Round ${Math.min(3, round)} / 3</div></div>
+        <div class="duel-side">
+          <div class="hero-portrait-frame" style="margin:0 auto 6px">${heroPortraitHtml("boss", "ai", state.battle)}</div>
+          <b style="color:#eb7a7a">${T(state.battle.foeZh, state.battle.foeEn)}</b>
+          <div style="font-size:11px;color:var(--dim)">HP: ${bossUnit.hp} / ${bossUnit.maxHp}</div>
+          <div style="font-size:18px;font-weight:900;color:var(--danger);margin-top:4px">${aScore} 勝</div>
+        </div>
+      </div>
+      <p style="text-align:center;color:#ffe699;font-style:italic">${T(hero.duelCry, hero.duelCryEn)}</p>
+      <div id="duel-msg" style="text-align:center;min-height:36px;font-size:13px;color:var(--text);margin:6px 0">${msg || T("三回合決勝負！相剋招式勝出：突擊剋辯駁、辯駁剋祈禱、祈禱剋突擊。", "Best of 3! Valor > Scripture > Faith Surge > Valor.")}</div>
+      ${round <= 3 ? `
+        <div class="duel-moves-row">
+          <button class="duel-move-btn" data-mv="0"><b>⚔️ ${T("剛強突擊", "Valor Strike")}</b><br><small>${T("剋制辯駁", "Beats Counter")}</small></button>
+          <button class="duel-move-btn" data-mv="1"><b>📜 ${T("真理辯駁", "Scripture Counter")}</b><br><small>${T("剋制祈禱", "Beats Surge")}</small></button>
+          <button class="duel-move-btn" data-mv="2"><b>✨ ${T("聖靈祈禱", "Faith Surge")}</b><br><small>${T("剋制突擊", "Beats Valor")}</small></button>
+        </div>
+      ` : ""}
+    `, round > 3 ? [{ label: T("結束單挑返回戰局", "Return to Battle"), onClick: closeModal }] : []);
+
+    document.querySelectorAll(".duel-move-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const pm = +btn.dataset.mv;
+        const am = Math.floor(Math.random() * 3);
+        const names = [T("剛強突擊", "Valor Strike"), T("真理辯駁", "Scripture Counter"), T("聖靈祈禱", "Faith Surge")];
+        BiblicalAudio.playSlash();
+
+        let resText = "";
+        if ((pm === 0 && am === 1) || (pm === 1 && am === 2) || (pm === 2 && am === 0)) {
+          pScore++;
+          resText = `✅ 你以【${names[pm]}】壓制敵方的【${names[am]}】！`;
+        } else if (pm === am) {
+          // 同招看武力與信心加權
+          if ((hero.war + hero.fai) >= 175 || Math.random() < 0.6) {
+            pScore++;
+            resText = `⚡ 雙方同出【${names[pm]}】，憑著更高信仰與武力險勝一籌！`;
+          } else {
+            aScore++;
+            resText = `⚠️ 雙方同出【${names[pm]}】，旗鼓相當略遜一招。`;
+          }
+        } else {
+          aScore++;
+          resText = `❌ 敵方【${names[am]}】化解了你的【${names[pm]}】！`;
+        }
+        round++;
+
+        if (round > 3) {
+          state.duelUsed = true;
+          heroUnit.hasActed = true;
+          if (pScore >= aScore) {
+            BiblicalAudio.playLevelUp();
+            userStats.duelsWon = (userStats.duelsWon || 0) + 1;
+            saveUserStats();
+            const dmg = 85;
+            bossUnit.hp = Math.max(0, bossUnit.hp - dmg);
+            bossUnit.morale = Math.max(0, bossUnit.morale - 45);
+            state.faith = Math.min(10, state.faith + 2);
+            for (const ally of piecesOf(state, "player")) ally.morale = 100;
+            VFX.addRing(bossUnit.r, bossUnit.c, "#ffe688");
+            VFX.addText(bossUnit.r, bossUnit.c, `單挑大勝 -${dmg}!`, "#ffe688", 16);
+            if (bossUnit.hp <= 0) {
+              state.board[bossUnit.r][bossUnit.c] = null;
+              state.captured.player.push(bossUnit.type);
+            }
+            addLog(`⚔️ 【單挑大勝】${T(hero.name, hero.enName)} 論道壓倒對手，造成 ${dmg} 傷害與全軍士氣沸騰！`, "good");
+            resText += `\n🎉 ${T("單挑獲勝！敵帥受創 -85 HP，全軍士氣 100，信心 +2！", "Duel Won! Boss -85 HP, Full Morale, +2 Faith!")}`;
+          } else {
+            const dmg = 35;
+            bossUnit.hp = Math.max(1, bossUnit.hp - dmg);
+            heroUnit.hp = Math.max(15, heroUnit.hp - 25);
+            addLog(`⚔️ 雙方單挑各有所傷，各退回陣線！`, "cap");
+            resText += `\n⚔️ ${T("激戰平分秋色，敵帥 -35 HP，我方 -25 HP。", "Fierce clash! Boss -35 HP, Hero -25 HP.")}`;
+          }
+          buildBoard(); updateAllPanels(); checkVictoryAfterAction();
+        }
+        renderDuel(resText);
+      });
+    });
+  };
+  renderDuel();
+}
+
+/* ============ 11. 選中卡片渲染與全軍行動結束 / AI 回合 ============ */
+function renderSelectedUnitCard(p) {
+  const box = document.getElementById("sel-box");
+  const badge = document.getElementById("sel-coord-badge");
+  if (!p) {
+    badge.textContent = T("點選棋子", "Select Unit");
+    box.innerHTML = `<div style="font-size:11.5px;color:var(--dim);line-height:1.5">${T("點擊我方棋子可移動、攻擊或發動戰法；與敵帥相鄰時可發動三國志8式「信心論道單挑」！", "Click your unit to march, strike, or cast Tactics. Move adjacent to Enemy Boss to Duel!")}</div>`;
+    return;
+  }
+
+  const def = PIECE_DEFS[p.type];
+  const t = TERRAIN[terrAt(state, p.r, p.c)];
+  badge.textContent = `${coordName(state, p.r, p.c)} · ${T(t.name, t.en)} (+${t.def}% DEF)`;
+
+  const avatarContent = p.heroId ? heroPortraitHtml(p.heroId, p.side, state.battle) : pieceArtworkHtml(p.type, null, p.side, state.battle);
+  const heroObj = p.heroId ? BIBLICAL_HEROES[p.heroId] : null;
+  const radarBlock = heroObj ? `<div style="display:flex;justify-content:center;margin:4px 0">${renderRadarSvg(heroObj)}</div>` : "";
+  const nameTitle = p.heroId ? T(BIBLICAL_HEROES[p.heroId].name, BIBLICAL_HEROES[p.heroId].enName)
+    : (p.foeName ? T(p.foeName, p.foeEn) : T(def.name, def.en));
+
+  let actionBtns = "";
+  if (p.side === "player" && state.turn === "player" && !state.over) {
+    const canTactic = !p.hasActed && state.faith >= def.tacticCost;
+    const boss = findKing(state, "ai");
+    const canDuel = !!p.heroId && !state.duelUsed && !p.hasActed && boss && manhattan(p.r, p.c, boss.r, boss.c) <= 1;
+
+    actionBtns = `<div class="action-btn-grid">
+      <button class="unit-act-btn" id="btn-unit-tactic" ${canTactic ? "" : "disabled"}>
+        ${T(def.tacticName, def.tacticEn)} (${def.tacticCost}✨)
+      </button>
+      <button class="unit-act-btn duel" id="btn-unit-duel" ${canDuel ? "" : "disabled"}>
+        ⚔️ ${T("論道單挑", "Duel Boss")}
+      </button>
+    `;
+    if (p.heroId && BIBLICAL_HEROES[p.heroId]) {
+      const h = BIBLICAL_HEROES[p.heroId];
+      actionBtns += `<button class="unit-act-btn hero" id="btn-cast-hero-skill" ${state.heroSkillUsed ? "disabled" : ""}>
+        👑 ${T(h.skillName, h.skillEn)} (${state.heroSkillUsed ? T("已施放", "Used") : T("免費施放 1 次", "Free Once")})
+      </button>`;
+    }
+    actionBtns += `</div>`;
+  }
+
+  box.innerHTML = `
+    <div class="unit-detail-hdr">
+      <div class="unit-detail-avatar ${p.side}">${avatarContent}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:800;font-size:13px;color:${p.side==="player"?"var(--accent)":"#ff9494"}">${nameTitle} <small style="color:#ffe180">Lv.${p.lv}</small></div>
+        <div style="font-size:10.5px;color:var(--dim)">${T(def.roleZh, def.roleEn)} · ${p.entrenched ? "🛡️"+T("護盾","Shield") : T("無護盾","Exposed")} · ${T("士氣","Morale")} ${p.morale}</div>
+      </div>
+    </div>
+    <div class="unit-stats-mini">
+      <div class="usm-box"><span>HP</span><b>${p.hp}/${p.maxHp}</b></div>
+      <div class="usm-box"><span>ATK</span><b>${p.atk}</b></div>
+      <div class="usm-box"><span>DEF</span><b>${p.def}</b></div>
+      <div class="usm-box"><span>MOV/RNG</span><b>${getEffectiveMov(state, p)}/${def.rng}</b></div>
+    </div>
+    <div style="font-size:10.5px;color:var(--dim);line-height:1.4">${T(def.tacticDesc, def.tacticDescEn)}</div>
+    ${radarBlock}
+    ${actionBtns}
+  `;
+
+  const btnTactic = document.getElementById("btn-unit-tactic");
+  if (btnTactic) {
+    btnTactic.addEventListener("click", () => {
+      if (["burst", "pierce", "aoe", "snare"].includes(def.tacticType)) {
+        const targets = computeAttackTargets(state, p);
+        if (!targets.length) {
+          addLog(`⚠️ ${T("射程內無敵方目標可施放戰法！", "No enemy in range for tactic!")}`, "warn");
+          return;
+        }
+        state.pendingSkillUnit = p;
+        state.attackTargets = targets;
+        state.legal = [];
+        buildBoard();
+        addLog(`🎯 ${T("請點擊青色高亮的敵方目標施放戰法！", "Click a cyan-highlighted enemy to cast tactic!")}`, "good");
+      } else {
+        triggerUnitSelfTactic(p);
+      }
+    });
+  }
+
+  const btnDuel = document.getElementById("btn-unit-duel");
+  if (btnDuel) {
+    btnDuel.addEventListener("click", () => {
+      const boss = findKing(state, "ai");
+      if (boss) startHeroDuel(p, boss);
+    });
+  }
+
+  const btnHero = document.getElementById("btn-cast-hero-skill");
+  if (btnHero) {
+    btnHero.addEventListener("click", () => {
+      if (state.heroSkillUsed || state.over || state.turn !== "player") return;
+      saveSnapshot();
+      const msg = executeHeroGift(state, p);
+      state.heroSkillUsed = true;
+      userStats.heroSkillsUsed++;
+      saveUserStats();
+      addLog(msg, "good");
+      buildBoard();
+      updateAllPanels();
+      renderSelectedUnitCard(p);
+      checkVictoryAfterAction();
+    });
+  }
+}
+
+function executeHeroGift(st, heroUnit) {
+  const hid = heroUnit.heroId;
+  const h = BIBLICAL_HEROES[hid];
+  BiblicalAudio.playMiracleChime();
+  const rb = getRelicBonuses();
+  const heal = Math.round(35 * (1 + rb.healPct));
+
+  // 通用全軍祝福 + 特定聖經奇蹟地形/召喚效果
+  for (const ally of piecesOf(st, "player")) {
+    ally.entrenched = true;
+    ally.hp = Math.min(ally.maxHp, ally.hp + heal);
+    ally.morale = 100;
+    VFX.addParticles(ally.r, ally.c, "#ffe688", 8);
+  }
+
+  const rows = st.battle.terrain.map(r => r.split(""));
+  const summon = (type, count = 1) => {
+    let sp = 0;
+    for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]]) {
+      const nr = heroUnit.r + dr, nc = heroUnit.c + dc;
+      if (inBounds(st, nr, nc) && !st.board[nr][nc] && canStand(PIECE_DEFS[type], terrAt(st, nr, nc))) {
+        st.board[nr][nc] = spawnUnit(P(type, nr, nc), "player", selectedDifficulty, rb);
+        VFX.addRing(nr, nc, "#68d8f5");
+        if (++sp >= count) break;
+      }
+    }
+  };
+
+  if (hid === "yahweh" || hid === "jesus" || hid === "malachi") {
+    for (let r = 0; r < st.rows; r++) for (let c = 0; c < st.cols; c++) {
+      if (rows[r][c] === "v" || rows[r][c] === "x") rows[r][c] = "L";
+      if (rows[r][c] === "r") rows[r][c] = "~";
+    }
+    st.battle.terrain = rows.map(r => r.join(""));
+    st.faith = 10;
+    if (hid === "yahweh") summon("bomber", 2);
+  } else if (hid === "moses") {
+    BiblicalAudio.playSeaWaves(1.4);
+    for (let dr = -3; dr <= 3; dr++) for (let dc = -3; dc <= 3; dc++) {
+      const nr = heroUnit.r + dr, nc = heroUnit.c + dc;
+      if (inBounds(st, nr, nc) && rows[nr][nc] === "~") rows[nr][nc] = "b";
+    }
+    st.battle.terrain = rows.map(r => r.join(""));
+  } else if (hid === "joshua" || hid === "nehemiah") {
+    BiblicalAudio.playShofar();
+    for (let r = 0; r < st.rows; r++) for (let c = 0; c < st.cols; c++) {
+      if (rows[r][c] === "u" || rows[r][c] === "x" || rows[r][c] === "t") rows[r][c] = hid === "nehemiah" ? "t" : ".";
+    }
+    st.battle.terrain = rows.map(r => r.join(""));
+  } else if (hid === "david" || hid === "hezekiah" || hid === "samson" || hid === "deborah") {
+    const foes = piecesOf(st, "ai").filter(f => !PIECE_DEFS[f.type].isKing).sort((a, b) => b.hp - a.hp);
+    if (foes[0]) {
+      foes[0].hp = Math.max(0, foes[0].hp - 80);
+      VFX.addText(foes[0].r, foes[0].c, "-80 ✨!", "#ffe688", 17);
+      if (foes[0].hp <= 0) {
+        st.board[foes[0].r][foes[0].c] = null;
+        st.captured.player.push(foes[0].type);
+      }
+    }
+  } else if (hid === "samuel" || hid === "daniel") {
+    st.extraTurnPending = true;
+  } else if (hid === "gideon" || hid === "jonathan" || hid === "ezekiel") {
+    summon("commando", 2);
+  } else if (hid === "paul" || hid === "peter" || hid === "esther" || hid === "ezra") {
+    const pawns = piecesOf(st, "player").filter(x => x.type === "infantry");
+    if (pawns[0]) { pawns[0].type = "td"; pawns[0].atk += 18; pawns[0].maxHp += 25; pawns[0].hp = pawns[0].maxHp; }
+    else summon("td", 1);
+  } else if (hid === "elijah" || hid === "elisha") {
+    summon("armoredtrain", 1);
+    st.showThreat = true;
+  } else {
+    st.faith = Math.min(10, st.faith + 3);
+    summon("fighter", 1);
+  }
+
+  return `👑 【${T(h.skillName, h.skillEn)}】${T(h.skillDesc, h.skillDescEn)}`;
+}
+
+/* ============ 12. 回合切換、敵軍智慧推演與勝負判定 ============ */
+function endPlayerTurn() {
+  const st = state;
+  if (!st || st.over || st.busy || st.turn !== "player") return;
+  st.selected = null; st.legal = []; st.attackTargets = []; st.pendingSkillUnit = null;
+
+  if (st.extraTurnPending) {
+    st.extraTurnPending = false;
+    for (const u of piecesOf(st, "player")) { u.hasMoved = false; u.hasActed = false; }
+    BiblicalAudio.playMiracleChime();
+    addLog(`☀️ ${T("【神蹟生效】我方獲得額外行動回合！", "[Miracle] Extra Turn granted!")}`, "good");
+    buildBoard(); updateAllPanels();
+    return;
+  }
+
+  st.turn = "ai";
+  updateAllPanels();
+  document.getElementById("thinking").classList.remove("hidden");
+  setTimeout(runAiTurn, 360);
+}
+
+async function runAiTurn() {
+  const st = state;
+  if (!st || st.over) return;
+  st.busy = true;
+
+  const aiUnits = piecesOf(st, "ai");
+  const pUnits = piecesOf(st, "player");
+  const pKing = findKing(st, "player");
+
+  for (const ai of aiUnits) {
+    if (st.over || ai.hp <= 0) continue;
+
+    // 1. 檢查原地是否就能攻擊
+    let targets = computeAttackTargets(st, ai);
+    if (!targets.length) {
+      // 2. 尋找最佳移動格：靠近我方主帥或血最少敵人，或進入城市回復
+      const moves = computeReachableMoves(st, ai);
+      if (moves.length) {
+        let bestMove = null, bestScore = -99999;
+        for (const m of moves) {
+          let sc = 0;
+          const t = TERRAIN[terrAt(st, m.r, m.c)];
+          sc += (t?.def || 0) * 0.4;
+          if (ai.hp < ai.maxHp * 0.4 && t?.heal) sc += 30;
+          if (pKing) {
+            const distNow = manhattan(ai.r, ai.c, pKing.r, pKing.c);
+            const distNext = manhattan(m.r, m.c, pKing.r, pKing.c);
+            sc += (distNow - distNext) * 18;
+          }
+          // 若移動後可攻擊到玩家，高分加權
+          const rng = PIECE_DEFS[ai.type].rng;
+          for (const pu of pUnits) {
+            if (pu.hp > 0 && manhattan(m.r, m.c, pu.r, pu.c) <= rng) {
+              sc += 65 + (1 - pu.hp / pu.maxHp) * 35;
+            }
+          }
+          sc += Math.random() * 6;
+          if (sc > bestScore) { bestScore = sc; bestMove = m; }
+        }
+        if (bestMove && !st.board[bestMove.r][bestMove.c]) {
+          const ofr = ai.r, ofc = ai.c;
+          st.board[ofr][ofc] = null;
+          ai.r = bestMove.r; ai.c = bestMove.c;
+          st.board[ai.r][ai.c] = ai;
+          st.lastMove = { fr: ofr, fc: ofc, tr: bestMove.r, tc: bestMove.c };
+          buildBoard();
+          await new Promise(res => setTimeout(res, 140));
+        }
+      }
+      targets = computeAttackTargets(st, ai);
+    }
+
+    if (targets.length && !PIECE_DEFS[ai.type].noAttack) {
+      targets.sort((a, b) => st.board[a.r][a.c].hp - st.board[b.r][b.c].hp);
+      const tgt = targets[0];
+      const defTarget = st.board[tgt.r][tgt.c];
+      if (defTarget) {
+        BiblicalAudio.playSlash();
+        const calc = calcDamage(st, ai, defTarget, 1.0, 0);
+        const blocked = defTarget.entrenched;
+        const finalDmg = blocked ? Math.max(6, Math.round(calc.dmg * 0.45)) : calc.dmg;
+        if (blocked) defTarget.entrenched = false;
+        defTarget.hp = Math.max(0, defTarget.hp - finalDmg);
+        VFX.addSlash(tgt.r, tgt.c, "#ff7878");
+        VFX.addText(tgt.r, tgt.c, `-${finalDmg}${blocked ? " 🛡️" : ""}`, "#ff8484");
+        addLog(`⚠️ 敵方「${T(PIECE_DEFS[ai.type].name, PIECE_DEFS[ai.type].en)}」攻擊我方「${T(PIECE_DEFS[defTarget.type].name, PIECE_DEFS[defTarget.type].en)}」(-${finalDmg} HP)！`, "warn");
+        if (defTarget.hp <= 0) {
+          st.board[tgt.r][tgt.c] = null;
+          st.captured.ai.push(defTarget.type);
+          VFX.addParticles(tgt.r, tgt.c, "#ff6666", 12);
+        }
+        buildBoard();
+        if (checkVictoryAfterAction()) { st.busy = false; return; }
+        await new Promise(res => setTimeout(res, 180));
+      }
+    }
+  }
+
+  // 回合結算：回血、安息日、地形與補給隊被動回復
+  st.turn = "player";
+  st.turnNum++;
+  st.faith = Math.min(10, st.faith + 1);
+  const rb = getRelicBonuses();
+  const dayIdx = (st.turnNum - 1) % 7;
+
+  for (const u of piecesOf(st, "player")) {
+    u.hasMoved = false; u.hasActed = false;
+    const t = TERRAIN[terrAt(st, u.r, u.c)];
+    let heal = (t?.heal || 0) + rb.regen;
+    if (dayIdx === 2 && (terrAt(st, u.r, u.c) === "f" || terrAt(st, u.r, u.c) === ".")) heal += 8;
+    if (dayIdx === 6) {
+      heal += 18;
+      if (["H","B","a","c"].includes(terrAt(st, u.r, u.c))) u.entrenched = true;
+    }
+    if (heal > 0 && u.hp < u.maxHp) {
+      u.hp = Math.min(u.maxHp, u.hp + heal);
+      VFX.addText(u.r, u.c, `+${heal}`, "#72f59a", 12);
+    }
+    if (dayIdx === 3) u.morale = Math.min(100, u.morale + 10);
+  }
+
+  // 五餅二魚補給隊被動光環
+  for (const sup of piecesOf(st, "player").filter(x => x.type === "transport")) {
+    for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+      const nr = sup.r + dr, nc = sup.c + dc;
+      if (inBounds(st, nr, nc) && st.board[nr][nc]?.side === "player") {
+        const a = st.board[nr][nc];
+        a.hp = Math.min(a.maxHp, a.hp + 25);
+      }
+    }
+  }
+
+  if (dayIdx === 6) {
+    st.faith = Math.min(10, st.faith + 2);
+    BiblicalAudio.playHarpChord([293.66, 369.99, 440, 587.33], 0.08);
+    addLog(`🕯️ 【第七日 · 聖安息日】+2 信心，全軍回血 +18 HP！`, "good");
+  }
+
+  st.busy = false;
+  document.getElementById("thinking").classList.add("hidden");
+  buildBoard();
+  updateAllPanels();
+  checkVictoryAfterAction();
+}
+
+function checkVictoryAfterAction() {
+  const st = state;
+  if (!st || st.over) return true;
+
+  const pKing = findKing(st, "player");
+  const aKing = findKing(st, "ai");
+  const pUnits = piecesOf(st, "player");
+  const aUnits = piecesOf(st, "ai");
+
+  if (!pKing || pUnits.length === 0) {
+    endGame(false, T(`我方聖史主帥失守於「${st.battle.foeZh}」攻勢下。`, `Your Commander fell against "${st.battle.foeEn}".`));
+    return true;
+  }
+  if (!aKing || aUnits.length === 0) {
+    endGame(true, T(`憑信心與謀略，成功擊破「${st.battle.foeZh}」！`, `Victory! Defeated "${st.battle.foeEn}"!`));
+    return true;
+  }
+
+  const obj = st.battle.objective;
+  if (obj.kind === "capture" && obj.zones) {
+    for (const [zr, zc] of obj.zones) {
+      if (st.board[zr][zc]?.side === "player") {
+        endGame(true, T("我方已奪取以便以謝應許標竿 (F)！", "Captured Ebenezer Landmark (F)!"));
+        return true;
+      }
+    }
+  } else if (obj.kind === "defend" && st.turnNum > (obj.turns || 8)) {
+    endGame(true, T(`堅守聖所滿 ${obj.turns || 8} 回合安然立定！`, `Held the Sanctuary for ${obj.turns || 8} turns!`));
+    return true;
+  } else if (obj.kind === "breakthrough" || obj.kind === "evacuate") {
+    const edge = st.battle.targetEdge || "north";
+    const isAtEdge = u => (edge === "east" ? u.c === st.cols - 1 : (edge === "west" ? u.c === 0 : (edge === "south" ? u.r === st.rows - 1 : u.r === 0)));
+    const reached = pUnits.filter(isAtEdge).length;
+    const need = obj.need || (obj.kind === "evacuate" ? 2 : 1);
+    if (obj.kind === "evacuate" && pUnits.length < need) {
+      endGame(false, T(`我方剩餘部隊不足 ${need} 隊，護送失敗！`, `Fewer than ${need} units remaining.`));
+      return true;
+    }
+    if (reached >= need) {
+      endGame(true, T(`成功護送 ${reached} 隊同行者抵達應許彼岸！`, `Escorted ${reached} unit(s) to the Promised Shore!`));
+      return true;
+    }
+  }
+  return false;
+}
+
+function endGame(isWin, reason) {
+  state.over = true;
+  if (isWin) BiblicalAudio.playMiracleChime();
+  else BiblicalAudio.playHarpChord([293.66, 261.63, 220], 0.12);
+
+  const b = state.battle;
+  if (isWin && !userStats.wonIds.includes(b.id)) {
+    userStats.wonIds.push(b.id);
+    saveUserStats();
+    updateTopRankPill();
+  }
+
+  const nextBattle = BATTLES.find(x => x.id === b.id + 1);
+  openModal(`
+    <div class="result-big ${isWin ? "win" : "lose"}">${isWin ? T("哈利路亞 · 信心得勝", "VICTORY IN FAITH") : T("曠野磨練 · 重新得力", "TRY AGAIN")}</div>
+    <h2>📜 #${b.id} ${T(b.nameZh, b.nameEn)}（${T(b.ref, b.enRef)}）</h2>
+    <p style="color:#ffe180;font-weight:700">${reason}</p>
+    <div class="scripture-quote-banner">
+      「${b.quoteZh}」
+      <span class="en-verse">"${b.quoteEn}"</span>
+      <small>—— ${T(b.ref, b.enRef)}</small>
+    </div>
+  `, [
+    { label: `📖 ${T("庇哩亞查經問答", "Berean Quiz")}`, cls: "ghost", onClick: () => { closeModal(); triggerBibleQuiz(true); } },
+    { label: `↻ ${T("重戰本篇", "Replay")}`, cls: "ghost", onClick: () => { closeModal(); startBattle(b); } },
+    ...(nextBattle ? [{ label: `➡️ ${T("下一篇", "Next")}: #${nextBattle.id}`, onClick: () => { closeModal(); openBriefing(nextBattle); } }] : []),
+    { label: `🗺 ${T("返回全景地圖", "World Map")}`, cls: "ghost", onClick: () => { closeModal(); renderWorldMapPins(); showScreen("screen-map"); } }
+  ]);
+}
+
+/* ============ 13. 右側控制台更新與神蹟施放 ============ */
+function updateAllPanels() {
+  const st = state;
+  if (!st) return;
+  const rb = getRelicBonuses();
+  const dayInfo = CREATION_DAYS[(st.turnNum - 1) % 7];
+
+  const sabbathBar = document.getElementById("sabbath-bar");
+  sabbathBar.classList.toggle("is-sabbath", dayInfo.day === 7);
+  sabbathBar.innerHTML = `
+    <span><b>🗓️ ${T(`第 ${st.turnNum} 回合`, `Turn ${st.turnNum}`)}（${T(dayInfo.name, dayInfo.en)}）</b></span>
+    <span style="color:#ffe180">${T(dayInfo.desc, dayInfo.enDesc)}</span>
+  `;
+
+  const ti = document.getElementById("turn-indicator");
+  ti.className = st.turn === "player" ? "you" : "foe";
+  const hero = BIBLICAL_HEROES[st.battle.heroId];
+  ti.textContent = st.turn === "player"
+    ? `🕊️ ${T("我方回合", "Your Turn")}：👑 ${T(hero.name, hero.enName)}`
+    : `⚔️ ${T("敵軍行動", "Enemy Turn")}：${T(st.battle.foeZh, st.battle.foeEn)}`;
+
+  const disc = rb.miracleDisc || 0;
+  document.getElementById("faith-badge").textContent = `${T("信心", "Faith")} ${st.faith} / 10`;
+  document.getElementById("faith-bar-fill").style.width = `${(st.faith / 10) * 100}%`;
+  document.getElementById("btn-miracle-manna").disabled = st.turn !== "player" || st.faith < Math.max(1, 3 - disc);
+  document.getElementById("btn-miracle-waters").disabled = st.turn !== "player" || st.faith < Math.max(1, 4 - disc);
+  document.getElementById("btn-miracle-shofar").disabled = st.turn !== "player" || st.faith < Math.max(1, 5 - disc);
+  document.getElementById("btn-miracle-gibeon").disabled = st.turn !== "player" || st.faith < Math.max(1, 7 - disc);
+
+  document.getElementById("obj-text").textContent = langMode === "en" ? st.battle.objective.textEn : (langMode === "zh" ? st.battle.objective.textZh : `${st.battle.objective.textZh}\n${st.battle.objective.textEn}`);
+
+  const pUnits = piecesOf(st, "player");
+  const aUnits = piecesOf(st, "ai");
+  document.getElementById("obj-progress").innerHTML = `
+    <div class="pg-row"><span>👑 ${T("聖約部隊", "Allies")}：</span><b class="good">${pUnits.length} ${T("隊 (待命", "Units (Ready")}: ${pUnits.filter(u=>!u.hasActed).length})</b></div>
+    <div class="pg-row"><span>⚔️ ${T("敵陣殘部", "Enemies")}：</span><b class="bad">${aUnits.length}</b></div>
+  `;
+
+  const usedTerr = [...new Set(st.battle.terrain.join("").split(""))];
+  document.getElementById("terrain-legend").innerHTML = usedTerr.map(ch => {
+    const t = TERRAIN[ch];
+    return t ? `<div class="tl-item" title="${T(t.desc, t.enDesc)}"><span class="tl-swatch" style="${terrainTileStyle(ch)}"></span><span>${T(t.name, t.en)}</span></div>` : "";
+  }).join("");
+
+  document.getElementById("player-banner").innerHTML = `👑 <b>${T(hero.name, hero.enName)}</b> ｜ ${T("已破敵軍", "Defeated")}: ${st.captured.player.length}`;
+  document.getElementById("ai-banner").innerHTML = `⚔️ <b>${T(st.battle.foeZh, st.battle.foeEn)}</b> ｜ ${T("戰損", "Losses")}: ${st.captured.ai.length}`;
+}
+
+/* ============ 14. 彈窗系統：庇哩亞雙語問答、圖鑑、聖物庫 ============ */
+function openModal(html, btns = [{ label: T("關閉", "Close"), onClick: closeModal }], wide = false) {
+  const overlay = document.getElementById("modal-overlay");
+  const box = document.getElementById("modal-box");
+  box.classList.toggle("wide", wide);
+  document.getElementById("modal-content").innerHTML = html;
+  const btnWrap = document.getElementById("modal-btns");
+  btnWrap.innerHTML = "";
+  for (const b of btns) {
+    const el = document.createElement("button");
+    el.className = `btn ${b.cls || ""}`;
+    el.textContent = b.label;
+    el.addEventListener("click", b.onClick);
+    btnWrap.appendChild(el);
+  }
+  overlay.classList.remove("hidden");
+}
+
+function closeModal() {
+  document.getElementById("modal-overlay").classList.add("hidden");
+}
+
+function triggerBibleQuiz(allowWhenOver = false) {
+  if (!state || (state.over && !allowWhenOver)) return;
+  BiblicalAudio.playHarpChord([440, 554.37, 659.25], 0.07);
+  const qObj = BIBLE_QUIZ_BANK[(state.battle.id + state.turnNum) % BIBLE_QUIZ_BANK.length];
+  const rb = getRelicBonuses();
+  const reward = 3 + rb.quizBonus;
+
+  const optsHtml = qObj.opts.map((opt, idx) =>
+    `<button class="quiz-opt-btn" data-idx="${idx}">${T(opt, qObj.optsEn[idx])}</button>`
+  ).join("");
+
+  openModal(`
+    <h2>📖 ${T("庇哩亞雙語聖經問答", "Berean Bilingual Bible Quiz")} (+${reward} ✨)</h2>
+    <p style="color:#ffe180;font-weight:700">${langMode === "en" ? qObj.qEn : (langMode === "zh" ? qObj.q : `${qObj.q}\n${qObj.qEn}`)}</p>
+    <div id="quiz-opts-wrap">${optsHtml}</div>
+    <div id="quiz-feedback" style="margin-top:10px;font-size:13px;line-height:1.6"></div>
+  `, [{ label: T("返回棋局", "Back"), onClick: closeModal }]);
+
+  document.querySelectorAll("#quiz-opts-wrap .quiz-opt-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = +btn.dataset.idx;
+      const fb = document.getElementById("quiz-feedback");
+      document.querySelectorAll("#quiz-opts-wrap .quiz-opt-btn").forEach(b => b.disabled = true);
+      if (idx === qObj.ans) {
+        BiblicalAudio.playMiracleChime();
+        state.faith = Math.min(10, state.faith + reward);
+        userStats.quizCorrect = (userStats.quizCorrect || 0) + 1;
+        saveUserStats();
+        updateAllPanels();
+        addLog(`📖 ${T("庇哩亞查經答對！獲得 +"+reward+" 信心！", "Berean Quiz Correct! +"+reward+" Faith!")}`, "good");
+        fb.innerHTML = `<div style="color:var(--good);font-weight:800">✅ ${T("回答正確！信心 +" + reward, "Correct! +" + reward + " Faith")}</div><div>${T(qObj.exp, qObj.expEn)}</div>`;
+      } else {
+        fb.innerHTML = `<div style="color:var(--danger);font-weight:800">❌ ${T("再接再厲！經文解析：", "Good try! Scripture note:")}</div><div>${T(qObj.exp, qObj.expEn)}</div>`;
+      }
+    });
+  });
+}
+
+function showCodexModal() {
+  BiblicalAudio.playHarpNote(523.25, 0.35);
+  const items = Object.entries(PIECE_DEFS).map(([k, d]) => `
+    <div class="codex-item">
+      <div class="ci-icon">${pieceIcon(k)}</div>
+      <div>
+        <div class="ci-name">${T(d.name, d.en)}</div>
+        <div class="ci-chess">HP:${d.hp} ATK:${d.atk} DEF:${d.def} MOV:${d.mov} RNG:${d.rng}</div>
+        <div class="ci-chess" style="color:#68d8f5">⚡ ${T(d.tacticName, d.tacticEn)} (${d.tacticCost}✨)</div>
+        <div class="ci-desc">${T(d.desc, d.enDesc)}</div>
+      </div>
+    </div>
+  `).join("");
+  openModal(`<h2>🛡️ ${T("22 聖約兵種與能力圖鑑", "22 Covenant Unit Classes")}</h2><div class="codex-grid">${items}</div>`, [{ label: T("關閉", "Close"), onClick: closeModal }], true);
+}
+
+function showHeroesModal() {
+  BiblicalAudio.playHarpNote(587.33, 0.35);
+  const items = Object.values(BIBLICAL_HEROES).map(h => `
+    <div class="codex-item">
+      <div class="ci-icon">${heroPortraitHtml(h.id)}</div>
+      <div>
+        <div class="ci-name">${T(h.name, h.enName)}</div>
+        <div class="ci-chess">LDR:${h.ldr} WAR:${h.war} INT:${h.int} FAI:${h.fai} CHA:${h.cha}</div>
+        <div class="ci-desc"><b>${T(h.skillName, h.skillEn)}</b>: ${T(h.skillDesc, h.skillDescEn)}</div>
+      </div>
+    </div>
+  `).join("");
+  openModal(`<h2>⚔️ ${T("38 位聖經英傑五維圖鑑", "38 Biblical Heroes & RTK8 Stats")}</h2><div class="codex-grid">${items}</div>`, [{ label: T("關閉", "Close"), onClick: closeModal }], true);
+}
+
+function showRelicsModal() {
+  BiblicalAudio.playMiracleChime();
+  const items = RELICS.map(r => {
+    const unlocked = userStats.wonIds.length >= r.need;
+    const eq = userStats.equippedRelics.includes(r.id);
+    return `<div class="medal-card ${unlocked ? "unlocked" : ""}">
+      <div class="medal-icon">${r.icon}</div>
+      <div>
+        <div style="font-weight:800;color:var(--accent);font-size:13px">${T(r.name, r.en)} ${eq ? "✅" : ""}</div>
+        <div style="font-size:11px;color:var(--text)">${T(r.bonusDesc, r.enBonus)}</div>
+        <div style="font-size:10px;color:var(--dim)">${unlocked ? T("已解鎖 · 軍議廳可裝備", "Unlocked") : T(`需通關 ${r.need} 篇解鎖`, `Unlock at ${r.need} Wins`)}</div>
+      </div>
+    </div>`;
+  }).join("");
+  openModal(`<h2>👑 ${T("聖物軍械庫 · 神的全副軍裝", "Biblical Relics & Armor of God")}</h2><div class="medals-grid">${items}</div>`, [{ label: T("關閉", "Close"), onClick: closeModal }], true);
+}
+
+function showHonorsModal() {
+  BiblicalAudio.playMiracleChime();
+  const rk = getCurrentRank();
+  const medalsHtml = BIBLICAL_MEDALS.map(m => {
+    const ok = m.check(userStats);
+    return `<div class="medal-card ${ok ? "unlocked" : ""}">
+      <div class="medal-icon">${m.icon}</div>
+      <div>
+        <div style="font-weight:800;color:var(--accent);font-size:13px">${T(m.name, m.en)}</div>
+        <div style="font-size:11.5px;color:var(--dim)">${T(m.desc, m.enDesc)}</div>
+      </div>
+    </div>`;
+  }).join("");
+  openModal(`<h2>🏛️ ${T("雲彩見證人榮譽館", "Hall of Witnesses")}</h2><p>${rk.badge} <b>${T(rk.title, rk.en)}</b> ｜ ${userStats.wonIds.length} / 120</p><div class="medals-grid">${medalsHtml}</div>`, [{ label: T("關閉", "Close"), onClick: closeModal }], true);
+}
+
+function showBookmarksModal() {
+  const curSave = userStats.bookmarks.slot1;
+  openModal(`
+    <h2>💾 ${T("聖卷存檔書籤", "Campaign Bookmarks")}</h2>
+    <p>${curSave ? `${T("已保存", "Saved")}: #${curSave.battleId} ${curSave.battleName} (Turn ${curSave.turnNum})` : T("尚無對局書籤", "No saved slot yet.")}</p>
+  `, [
+    ...(state && !state.over ? [{
+      label: `📥 ${T("保存當前戰局", "Save Current")}`,
+      onClick: () => {
+        userStats.bookmarks.slot1 = { battleId: state.battle.id, battleName: state.battle.nameZh, turnNum: state.turnNum, faith: state.faith, terrain: state.battle.terrain, board: state.board };
+        saveUserStats(); closeModal(); addLog("💾 Saved!", "good");
+      }
+    }] : []),
+    ...(curSave ? [{
+      label: `📤 ${T("讀取書籤", "Load Slot")}`,
+      onClick: () => {
+        const b = BATTLES.find(x => x.id === curSave.battleId);
+        if (b) {
+          closeModal(); startBattle(b);
+          state.turnNum = curSave.turnNum; state.faith = curSave.faith;
+          state.battle.terrain = curSave.terrain; state.board = curSave.board;
+          buildBoard(); updateAllPanels();
+        }
+      }
+    }] : []),
+    { label: T("關閉", "Close"), cls: "ghost", onClick: closeModal }
+  ]);
+}
+
+function showHelpModal() {
+  openModal(`
+    <h2>❔ ${T("三國志8式聖經戰棋 · 玩法指南", "Tactical & Educational Guide")}</h2>
+    <h3>1. ⚔️ 兵種相剋、行軍與連攜夾擊 (RTK8 Combat)</h3>
+    <p>${T("・每個棋子擁有 HP、ATK、DEF、MOV、RNG、士氣與等級(Lv.1-5)。\n・當另一名友軍已站在敵人相鄰格時發動攻擊，會自動觸發「⚡ 連攜夾擊 COMBO」(+25% 傷害與閃電特效)！\n・近戰攻擊敵人後若敵人存活且在射程內會觸發反擊，善用遠程「機弦/詩班/祭壇」與「神聖護盾🛡️」無傷消耗敵軍！", "• Every unit has HP, ATK, DEF, MOV, RNG, Morale & Level (1-5).\n• Attacking an enemy adjacent to another ally triggers a ⚡ Pincer COMBO (+25% DMG)!\n• Beware melee counterattacks—use ranged Slingers/Choirs and Divine Shields wisely.")}</p>
+    <h3>2. 👑 信心論道單挑與主動戰法</h3>
+    <p>${T("・將我方領袖移動至敵方主帥身旁，即可點擊「⚔️ 論道單挑」進行三回合心理與經文對決！\n・點擊右上「🌐 中英對照」可隨時切換繁中 / English / 雙語對照學習聖經金句與神學詞彙。", "• Move your Hero next to the Enemy Boss to trigger a 3-round Hero Duel!\n• Toggle 🌐 Bilingual / 中文 / English anytime to study Scripture parallels.")}</p>
+  `, [{ label: T("領受教導", "Got It"), onClick: closeModal }]);
+}
+
+/* ============ 15. 事件綁定與初始化 ============ */
+function initEvents() {
+  const cycleLang = () => {
+    langMode = langMode === "bi" ? "zh" : (langMode === "zh" ? "en" : "bi");
+    BiblicalAudio.playHarpNote(587.33, 0.25);
+    applyLanguageToStaticUI();
+  };
+  document.getElementById("btn-lang-toggle").addEventListener("click", cycleLang);
+  document.getElementById("btn-lang-brief").addEventListener("click", cycleLang);
+  document.getElementById("btn-lang-game").addEventListener("click", cycleLang);
+
+  document.getElementById("btn-bgm-toggle").addEventListener("click", () => BiblicalAudio.toggleBGM());
+  document.getElementById("btn-bgm-game").addEventListener("click", () => BiblicalAudio.toggleBGM());
+  document.getElementById("btn-codex-map").addEventListener("click", showCodexModal);
+  document.getElementById("btn-heroes-map").addEventListener("click", showHeroesModal);
+  document.getElementById("btn-relics-map").addEventListener("click", showRelicsModal);
+  document.getElementById("btn-honors-map").addEventListener("click", showHonorsModal);
+  document.getElementById("btn-saves-map").addEventListener("click", showBookmarksModal);
+  document.getElementById("btn-help-map").addEventListener("click", showHelpModal);
+
+  document.querySelectorAll("#bl-tabs .bl-tab, .map-legend-item").forEach(el => {
+    el.addEventListener("click", () => {
+      BiblicalAudio.playHarpNote(493.88, 0.25);
+      activeTheaterFilter = el.dataset.th || "all";
+      document.querySelectorAll("#bl-tabs .bl-tab").forEach(t => t.classList.toggle("active", t.dataset.th === activeTheaterFilter));
+      document.querySelectorAll(".map-legend-item").forEach(t => t.classList.toggle("active", t.dataset.th === activeTheaterFilter));
+      renderWorldMapPins();
+    });
+  });
+
+  document.getElementById("bl-search").addEventListener("input", e => {
+    activeSearchQuery = e.target.value;
+    renderWorldMapPins();
+  });
+
+  const svgMap = document.getElementById("worldmap");
+  const vp = document.getElementById("map-viewport");
+  document.querySelectorAll("#map-realm-tabs [data-realm]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      BiblicalAudio.playHarpNote(523.25, 0.25);
+      switchMapRealm(btn.dataset.realm);
+    });
+  });
+  document.getElementById("btn-zoom-in").addEventListener("click", () => zoomMap(1.45, mapView.x + mapView.w / 2, mapView.y + mapView.h / 2));
+  document.getElementById("btn-zoom-out").addEventListener("click", () => zoomMap(1 / 1.45, mapView.x + mapView.w / 2, mapView.y + mapView.h / 2));
+  document.getElementById("btn-zoom-all").addEventListener("click", () => {
+    mapView = { x: 0, y: 0, w: 1000, h: 520 };
+    applyMapViewBox();
+  });
+
+  if (vp && svgMap) {
+    vp.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const rect = svgMap.getBoundingClientRect();
+      const fx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const fy = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      const ax = mapView.x + fx * mapView.w;
+      const ay = mapView.y + fy * mapView.h;
+      zoomMap(e.deltaY < 0 ? 1.25 : 1 / 1.25, ax, ay);
+    }, { passive: false });
+
+    let dragStart = null;
+    vp.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      isMapDragging = true;
+      mapDragMoved = false;
+      dragStart = { x: e.clientX, y: e.clientY, vx: mapView.x, vy: mapView.y };
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!isMapDragging || !dragStart) return;
+      const dx = e.clientX - dragStart.x;
+      const dy = e.clientY - dragStart.y;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) mapDragMoved = true;
+      const rect = svgMap.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      mapView.x = dragStart.vx - (dx / rect.width) * mapView.w;
+      mapView.y = dragStart.vy - (dy / rect.height) * mapView.h;
+      applyMapViewBox();
+    });
+    window.addEventListener("pointerup", () => {
+      isMapDragging = false;
+      setTimeout(() => { mapDragMoved = false; }, 30);
+    });
+  }
+
+  document.getElementById("btn-brief-back").addEventListener("click", () => {
+    document.body.className = `theme-map lang-${langMode}`;
+    BiblicalAudio.startBGM("map");
+    showScreen("screen-map");
+  });
+  document.getElementById("btn-game-back").addEventListener("click", () => {
+    document.body.className = `theme-map lang-${langMode}`;
+    BiblicalAudio.startBGM("map");
+    renderWorldMapPins();
+    showScreen("screen-map");
+  });
+
+  document.getElementById("btn-quiz-game").addEventListener("click", () => triggerBibleQuiz(false));
+  document.getElementById("btn-scripture-game").addEventListener("click", () => {
+    if (!state) return;
+    const b = state.battle;
+    openModal(`
+      <h2>📜 ${T(b.ref, b.enRef)} · ${T(b.nameZh, b.nameEn)}</h2>
+      <div class="scripture-quote-banner">「${b.quoteZh}」<span class="en-verse">"${b.quoteEn}"</span></div>
+      <p>${T(b.objective.textZh, b.objective.textEn)}</p>
+    `);
+  });
+  document.getElementById("btn-codex-game").addEventListener("click", showCodexModal);
+  document.getElementById("btn-saves-game").addEventListener("click", showBookmarksModal);
+  document.getElementById("btn-restart").addEventListener("click", () => {
+    if (state) startBattle(BATTLES.find(x => x.id === state.battle.id));
+  });
+
+  document.getElementById("btn-tac-endturn").addEventListener("click", endPlayerTurn);
+  document.getElementById("btn-tac-undo").addEventListener("click", () => {
+    if (!state || !state.historyStack.length || state.turn !== "player" || state.busy) return;
+    const prev = JSON.parse(state.historyStack.pop());
+    state.battle.terrain = prev.terrain; state.board = prev.board;
+    state.turnNum = prev.turnNum; state.faith = prev.faith;
+    state.heroSkillUsed = prev.heroSkillUsed; state.duelUsed = prev.duelUsed;
+    state.captured = prev.captured;
+    state.selected = null; state.legal = []; state.attackTargets = [];
+    buildBoard(); updateAllPanels(); renderSelectedUnitCard(null);
+    addLog(`↩ ${T("已悔棋回溯上一步。", "Reverted last action.")}`);
+  });
+
+  document.getElementById("btn-tac-threat").addEventListener("click", e => {
+    if (!state) return;
+    state.showThreat = !state.showThreat;
+    e.currentTarget.classList.toggle("active", state.showThreat);
+    buildBoard();
+  });
+
+  document.getElementById("btn-tac-hint").addEventListener("click", () => {
+    if (!state || state.turn !== "player") return;
+    BiblicalAudio.playHarpChord([440, 554.37, 659.25], 0.06);
+    const ready = piecesOf(state, "player").filter(u => !u.hasActed);
+    if (!ready.length) {
+      addLog(`💡 ${T("我方全軍已行動完畢，請點擊「⏭️ 結束回合」！", "All units acted—click End Turn!")}`, "good");
+      return;
+    }
+    const u = ready[0];
+    const atks = computeAttackTargets(state, u);
+    if (atks.length) {
+      state.hintMove = { fr: u.r, fc: u.c, tr: atks[0].r, tc: atks[0].c };
+      buildBoard();
+      addLog(`💡 ${T(`建議調度 ${coordName(state, u.r, u.c)} 攻擊 ${coordName(state, atks[0].r, atks[0].c)}！`, `Suggest attacking ${coordName(state, atks[0].r, atks[0].c)}!`)}`, "good");
+    } else {
+      const mvs = computeReachableMoves(state, u);
+      const boss = findKing(state, "ai");
+      if (mvs.length && boss) {
+        mvs.sort((a, b) => manhattan(a.r, a.c, boss.r, boss.c) - manhattan(b.r, b.c, boss.r, boss.c));
+        state.hintMove = { fr: u.r, fc: u.c, tr: mvs[0].r, tc: mvs[0].c };
+        buildBoard();
+        addLog(`💡 ${T(`建議推進 ${coordName(state, u.r, u.c)} 至 ${coordName(state, mvs[0].r, mvs[0].c)}。`, `Advance to ${coordName(state, mvs[0].r, mvs[0].c)}.`)}`, "good");
+      }
+    }
+  });
+
+  // 四大神蹟
+  document.getElementById("btn-miracle-manna").addEventListener("click", () => {
+    const cost = Math.max(1, 3 - getRelicBonuses().miracleDisc);
+    if (!state || state.turn !== "player" || state.faith < cost) return;
+    BiblicalAudio.playMiracleChime(); saveSnapshot(); state.faith -= cost;
+    userStats.miraclesUsed++; saveUserStats();
+    for (const p of piecesOf(state, "player")) {
+      p.entrenched = true; p.hp = Math.min(p.maxHp, p.hp + 30);
+      VFX.addParticles(p.r, p.c, "#72f59a", 10); VFX.addText(p.r, p.c, "+30 🛡️", "#72f59a");
+    }
+    addLog("🍞 【神蹟：嗎哪與五餅二魚】全軍回血 +30 HP 並獲神聖護盾！", "good");
+    buildBoard(); updateAllPanels();
+  });
+
+  document.getElementById("btn-miracle-waters").addEventListener("click", () => {
+    const cost = Math.max(1, 4 - getRelicBonuses().miracleDisc);
+    if (!state || state.turn !== "player" || state.faith < cost) return;
+    BiblicalAudio.playSeaWaves(1.4); saveSnapshot(); state.faith -= cost;
+    userStats.miraclesUsed++; saveUserStats();
+    const rows = state.battle.terrain.map(r => r.split(""));
+    for (let r = 0; r < state.rows; r++) for (let c = 0; c < state.cols; c++) {
+      if (["~","r","g"].includes(rows[r][c])) rows[r][c] = "b";
+    }
+    state.battle.terrain = rows.map(r => r.join(""));
+    for (const f of piecesOf(state, "ai")) { f.def = Math.max(5, f.def - 6); VFX.addRing(f.r, f.c, "#68d8f5"); }
+    addLog("🌊 【神蹟：分開紅海約旦河】水域化為乾地走廊(b)，敵軍防禦下降！", "good");
+    buildBoard(); updateAllPanels();
+  });
+
+  document.getElementById("btn-miracle-shofar").addEventListener("click", () => {
+    const cost = Math.max(1, 5 - getRelicBonuses().miracleDisc);
+    if (!state || state.turn !== "player" || state.faith < cost) return;
+    BiblicalAudio.playShofar(); saveSnapshot(); state.faith -= cost;
+    userStats.miraclesUsed++; saveUserStats();
+    const rows = state.battle.terrain.map(r => r.split(""));
+    for (let r = 0; r < state.rows; r++) for (let c = 0; c < state.cols; c++) {
+      if (["u","x","t"].includes(rows[r][c])) rows[r][c] = ".";
+    }
+    state.battle.terrain = rows.map(r => r.join(""));
+    for (const f of piecesOf(state, "ai")) {
+      f.entrenched = false; f.morale = Math.max(0, f.morale - 30);
+      VFX.addText(f.r, f.c, "士氣-30!", "#ffe688");
+    }
+    addLog("📯 【神蹟：耶利哥吹角震牆】城牆塌陷、敵軍護盾碎裂、士氣驟降！", "good");
+    buildBoard(); updateAllPanels();
+  });
+
+  document.getElementById("btn-miracle-gibeon").addEventListener("click", () => {
+    const cost = Math.max(1, 7 - getRelicBonuses().miracleDisc);
+    if (!state || state.turn !== "player" || state.faith < cost) return;
+    BiblicalAudio.playMiracleChime(); saveSnapshot(); state.faith -= cost;
+    state.extraTurnPending = true;
+    userStats.miraclesUsed++; saveUserStats();
+    addLog("☀️ 【神蹟：亞雅崙日頭停留】我方將獲得連續行動兩回合！", "good");
+    updateAllPanels();
+  });
+}
+
+loadUserStats();
+applyLanguageToStaticUI();
+renderWorldMapPins();
+initEvents();
+BiblicalAudio.bindAutoUnlock();

@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>聖約經緯：永恆對局 ｜ Covenant Chronicles: The Eternal Campaign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Noto+Serif+TC:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="theme-map lang-bi">
+
+<!-- ============ 畫面一：聖地全景沙盤 / Grand Biblical Campaign Map ============ -->
+<div id="screen-map" class="screen">
+  <header id="map-header">
+    <div class="hdr-left">
+      <div class="brand-row">
+        <img src="assets/cover-art.jpg" alt="Crest" class="brand-crest" onerror="this.style.display='none'">
+        <div>
+          <h1 id="hdr-title">📜 聖約經緯：永恆對局 <span class="en-sub">Covenant Chronicles</span></h1>
+          <div class="subtitle" id="hdr-subtitle">三國志8式聖經策略戰棋 RPG ｜ 36 位領袖 · 120 卷史詩戰局 · 中英雙語庇哩亞查經版</div>
+        </div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <button class="btn lang-btn" id="btn-lang-toggle" title="Switch Language / 切換語言模式">🌐 中英對照 Bilingual</button>
+      <div class="cmd-rank-pill" id="btn-honors-map" title="雲彩見證人榜與聖物勳章 / Hall of Witnesses"></div>
+      <button class="btn ghost sm" id="btn-bgm-toggle">🎵 聖樂 BGM：開</button>
+      <button class="btn ghost sm" id="btn-relics-map">👑 聖物軍械庫</button>
+      <button class="btn ghost sm" id="btn-heroes-map">⚔️ 36 聖經英傑錄</button>
+      <button class="btn ghost sm" id="btn-codex-map">🛡️ 22 兵種圖鑑</button>
+      <button class="btn ghost sm" id="btn-saves-map">💾 聖卷存檔</button>
+      <button class="btn ghost sm" id="btn-help-map">❔ 戰術與神學指南</button>
+    </div>
+  </header>
+
+  <div id="map-main">
+    <div id="map-wrap">
+      <div id="map-top-bar">
+        <div class="map-legend-pills" id="map-realm-tabs">
+          <span class="pill-label">🗺️ <span data-bi="三界輿圖|Realms">三界輿圖</span>：</span>
+          <button class="map-mini-btn active" data-realm="world" data-bi="🌍 凡塵列國|Earthly World">🌍 凡塵列國</button>
+          <button class="map-mini-btn" data-realm="canaan" data-bi="🏔️ 迦南詳圖|Canaan Atlas">🏔️ 迦南詳圖</button>
+          <button class="map-mini-btn" data-realm="celestial" data-bi="✨ 天界靈域|Celestial Realm">✨ 天界靈域</button>
+        </div>
+        <div class="map-legend-pills" id="map-era-pills">
+          <span class="pill-label" data-i18n="era_label">聖史：</span>
+          <span class="map-legend-item active" data-th="all"><i class="map-legend-dot" style="background:#fff"></i><span data-bi="全卷|All">全卷</span></span>
+          <span class="map-legend-item" data-th="pentateuch"><i class="map-legend-dot" style="background:#f09e42"></i><span data-bi="五經|Torah">五經</span></span>
+          <span class="map-legend-item" data-th="joshua"><i class="map-legend-dot" style="background:#e65c72"></i><span data-bi="士師|Judges">士師</span></span>
+          <span class="map-legend-item" data-th="kingdom"><i class="map-legend-dot" style="background:#dfba64"></i><span data-bi="列王|Kings">列王</span></span>
+          <span class="map-legend-item" data-th="prophets"><i class="map-legend-dot" style="background:#b87fed"></i><span data-bi="先知|Prophets">先知</span></span>
+          <span class="map-legend-item" data-th="gospels"><i class="map-legend-dot" style="background:#52bfe6"></i><span data-bi="福音|Gospels">福音</span></span>
+          <span class="map-legend-item" data-th="acts"><i class="map-legend-dot" style="background:#4ac27b"></i><span data-bi="使徒|Acts">使徒</span></span>
+        </div>
+        <div class="map-ctrl-btns">
+          <button class="map-mini-btn" id="btn-zoom-in" title="Zoom In / 放大">➕</button>
+          <button class="map-mini-btn" id="btn-zoom-out" title="Zoom Out / 縮小">➖</button>
+          <button class="map-mini-btn" id="btn-zoom-all" data-bi="↺ 重置|Reset">↺ 重置</button>
+          <span id="map-zoom-badge" style="font-size:10.5px;color:var(--accent);padding:0 4px">1.0×</span>
+        </div>
+      </div>
+
+      <!-- 雙層大地圖：三界底圖 + 可自由縮放拖曳 SVG 航路與座標光點 -->
+      <div id="map-viewport">
+        <svg id="worldmap" viewBox="0 0 1000 520" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <radialGradient id="ocean" cx="50%" cy="40%" r="80%">
+              <stop offset="0%" stop-color="#14324d"/>
+              <stop offset="100%" stop-color="#06111e"/>
+            </radialGradient>
+            <radialGradient id="celestialBg" cx="50%" cy="45%" r="75%">
+              <stop offset="0%" stop-color="#22194a"/>
+              <stop offset="55%" stop-color="#0d102b"/>
+              <stop offset="100%" stop-color="#030510"/>
+            </radialGradient>
+            <filter id="pinGlow"><feGaussianBlur stdDeviation="3.2" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+
+          <!-- 1. 凡塵列國圖層 -->
+          <g id="layer-world">
+            <rect x="0" y="0" width="1000" height="520" fill="url(#ocean)"/>
+            <image href="assets/world-map-bg.jpg" x="0" y="0" width="1000" height="520" preserveAspectRatio="xMidYMid slice" opacity="0.93"/>
+            <g stroke="rgba(223,186,100,0.22)" stroke-width="0.6" id="gridlines"></g>
+            <g id="routes-overlay">
+              <polyline points="535,388 552,412 585,438 612,382 655,348"
+                        fill="none" stroke="rgba(240,158,66,0.72)" stroke-width="2.2" stroke-dasharray="5 4" class="route-anim"/>
+              <polyline points="670,210 550,218 445,155 342,92 325,185 118,242 68,85"
+                        fill="none" stroke="rgba(107,212,238,0.68)" stroke-width="2.2" stroke-dasharray="6 5" class="route-anim"/>
+            </g>
+            <g id="map-labels" pointer-events="none">
+              <g class="map-region-lbl" transform="translate(505,392)"><rect x="-78" y="-12" width="156" height="22" rx="4" fill="rgba(12,9,6,0.72)" stroke="rgba(223,186,100,0.4)"/><text x="0" y="3" text-anchor="middle" fill="#f3ebd8" font-size="10.5" font-weight="700">埃及 Goshen &amp; Nile</text></g>
+              <g class="map-region-lbl" transform="translate(585,478)"><rect x="-72" y="-12" width="144" height="22" rx="4" fill="rgba(12,9,6,0.75)" stroke="rgba(240,158,66,0.5)"/><text x="0" y="3" text-anchor="middle" fill="#f09e42" font-size="10.5" font-weight="700">西乃曠野 Sinai</text></g>
+              <g class="map-region-lbl" transform="translate(650,348)"><rect x="-78" y="-12" width="156" height="22" rx="4" fill="rgba(18,12,6,0.82)" stroke="#dfba64"/><text x="0" y="3" text-anchor="middle" fill="#ffe180" font-size="11" font-weight="800">耶路撒冷 Jerusalem</text></g>
+              <g class="map-region-lbl" transform="translate(692,298)"><rect x="-66" y="-12" width="132" height="22" rx="4" fill="rgba(10,18,28,0.78)" stroke="rgba(82,191,230,0.5)"/><text x="0" y="3" text-anchor="middle" fill="#8ce0ff" font-size="10.5" font-weight="700">加利利海 Galilee</text></g>
+              <g class="map-region-lbl" transform="translate(888,285)"><rect x="-74" y="-12" width="148" height="22" rx="4" fill="rgba(12,9,6,0.75)" stroke="rgba(223,186,100,0.4)"/><text x="0" y="3" text-anchor="middle" fill="#f3ebd8" font-size="10.5" font-weight="700">巴比倫/吾珥 Babylon</text></g>
+              <g class="map-region-lbl" transform="translate(868,64)"><rect x="-68" y="-12" width="136" height="22" rx="4" fill="rgba(12,9,6,0.75)" stroke="rgba(107,212,238,0.45)"/><text x="0" y="3" text-anchor="middle" fill="#b4ecff" font-size="10.5" font-weight="700">亞拉臘山 Mt. Ararat</text></g>
+              <g class="map-region-lbl" transform="translate(455,142)"><rect x="-76" y="-12" width="152" height="22" rx="4" fill="rgba(12,9,6,0.75)" stroke="rgba(74,194,123,0.45)"/><text x="0" y="3" text-anchor="middle" fill="#9cf0be" font-size="10.5" font-weight="700">小亞細亞 Asia Minor</text></g>
+              <g class="map-region-lbl" transform="translate(335,194)"><rect x="-68" y="-12" width="136" height="22" rx="4" fill="rgba(12,9,6,0.75)" stroke="rgba(74,194,123,0.45)"/><text x="0" y="3" text-anchor="middle" fill="#9cf0be" font-size="10.5" font-weight="700">希臘雅典 Athens</text></g>
+              <g class="map-region-lbl" transform="translate(76,66)"><rect x="-56" y="-12" width="112" height="22" rx="4" fill="rgba(12,9,6,0.8)" stroke="#dfba64"/><text x="0" y="3" text-anchor="middle" fill="#ffe180" font-size="10.5" font-weight="700">羅馬 Rome</text></g>
+            </g>
+          </g>
+
+          <!-- 2. 迦南應許地詳圖層 (純淨地形浮雕向量詳圖，零模糊與重複標籤) -->
+          <g id="layer-canaan" class="hidden">
+            <defs>
+              <linearGradient id="canaanLand" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#3c3a25"/>
+                <stop offset="50%" stop-color="#4e4429"/>
+                <stop offset="100%" stop-color="#614928"/>
+              </linearGradient>
+              <linearGradient id="canaanHills" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#584c35" stop-opacity="0.75"/>
+                <stop offset="100%" stop-color="#2b2418" stop-opacity="0.75"/>
+              </linearGradient>
+            </defs>
+            <rect x="0" y="0" width="1000" height="520" fill="url(#canaanLand)"/>
+            <!-- 猶大山地、迦密山脈、基列高原浮雕帶 -->
+            <path d="M 330,115 Q 420,90 490,150 Q 520,250 480,360 Q 430,450 350,490 L 290,460 Q 350,330 370,220 Z" fill="url(#canaanHills)" stroke="rgba(229,190,102,0.28)" stroke-width="1.2"/>
+            <path d="M 620,60 Q 760,120 860,260 L 950,480 L 650,480 Q 610,330 620,60 Z" fill="rgba(42,35,22,0.55)" stroke="rgba(229,190,102,0.2)" stroke-width="1"/>
+            <!-- 精細約旦河、加利利海與死海 -->
+            <ellipse cx="560" cy="115" rx="34" ry="44" fill="#185a82" stroke="#7dd5f7" stroke-width="2"/>
+            <path d="M560,159 C548,225 572,290 562,360" fill="none" stroke="#2d86b8" stroke-width="7.5" stroke-linecap="round"/>
+            <ellipse cx="564" cy="415" rx="30" ry="62" fill="#114669" stroke="#62b9db" stroke-width="2"/>
+            <path d="M 0,0 L 310,0 Q 275,175 235,335 Q 195,445 120,520 L 0,520 Z" fill="#0d2f4a" stroke="#5398ba" stroke-width="2.5"/>
+            <g pointer-events="none" font-weight="800" font-size="11.5">
+              <text x="125" y="250" text-anchor="middle" fill="#8ce0ff" letter-spacing="3">大海 · Mediterranean</text>
+              <text x="560" y="118" text-anchor="middle" fill="#d9f6ff">加利利海 Galilee</text>
+              <text x="564" y="420" text-anchor="middle" fill="#b4ecff">鹽海 Dead Sea</text>
+              <text x="415" y="135" text-anchor="middle" fill="#ffe180">迦密山與拿撒勒 Carmel &amp; Nazareth</text>
+              <text x="435" y="220" text-anchor="middle" fill="#f6efe0">撒瑪利亞與示劍 Samaria &amp; Shechem</text>
+              <text x="455" y="325" text-anchor="middle" fill="#ffe699" font-size="13">🏛️ 耶路撒冷 Jerusalem</text>
+              <text x="640" y="315" text-anchor="middle" fill="#f0b662">耶利哥 Jericho</text>
+              <text x="410" y="425" text-anchor="middle" fill="#f09e42">希伯崙與別是巴 Hebron</text>
+              <text x="765" y="245" text-anchor="middle" fill="#a8e0b8">基列與外約旦 Gilead</text>
+            </g>
+          </g>
+
+          <!-- 3. 天界、太初與啟示錄異象星圖層 (輕量化純向量星穹，毫秒級切換) -->
+          <g id="layer-celestial" class="hidden">
+            <rect x="0" y="0" width="1000" height="520" fill="url(#celestialBg)"/>
+            <g fill="#fff5cc" opacity="0.55">
+              <circle cx="90" cy="65" r="1.4"/><circle cx="150" cy="180" r="1.2"/><circle cx="240" cy="70" r="1.8"/>
+              <circle cx="330" cy="430" r="1.4"/><circle cx="670" cy="75" r="1.6"/><circle cx="880" cy="95" r="1.3"/>
+              <circle cx="910" cy="240" r="1.5"/><circle cx="740" cy="450" r="1.6"/><circle cx="120" cy="450" r="1.4"/>
+            </g>
+            <g stroke="rgba(255,224,130,0.32)" fill="none">
+              <circle cx="500" cy="260" r="215" stroke-dasharray="6 6" stroke-width="1.4"/>
+              <circle cx="500" cy="260" r="145" stroke-width="1.2"/>
+              <circle cx="500" cy="260" r="78" stroke="#ffe688" stroke-width="1.8"/>
+              <line x1="80" y1="260" x2="920" y2="260" stroke-dasharray="3 6"/>
+              <line x1="500" y1="30" x2="500" y2="490" stroke-dasharray="3 6"/>
+            </g>
+            <g pointer-events="none" font-weight="800" font-size="12">
+              <text x="180" y="95" text-anchor="middle" fill="#ffe688">✨ 太初創世混沌與光 · Creation</text>
+              <text x="195" y="405" text-anchor="middle" fill="#8ef7a8">🌳 伊甸四河聖園 · Garden of Eden</text>
+              <text x="500" y="232" text-anchor="middle" fill="#fff4c4" font-size="14">🏛️ 至高寶座與新耶路撒冷</text>
+              <text x="500" y="294" text-anchor="middle" fill="#ffe688" font-size="11.5">Throne &amp; New Jerusalem</text>
+              <text x="805" y="100" text-anchor="middle" fill="#b89cff">🔥 先知天門與異象 · Prophetic Visions</text>
+              <text x="805" y="415" text-anchor="middle" fill="#68d8f5">💎 水晶玻璃海與啟示錄 · Apocalypse</text>
+            </g>
+          </g>
+
+          <g id="pins"></g>
+        </svg>
+      </div>
+      <div id="map-era-hud" class="map-era-hud"></div>
+      <div id="map-hover-card"></div>
+      <div id="map-hint" data-bi="滾輪縮放 · 拖曳平移 · 切換三界輿圖查看世界、迦南詳圖與天界異象 | Wheel to zoom, drag to pan, switch Realms above">滾輪縮放 · 拖曳平移 · 切換三界輿圖查看世界、迦南詳圖與天界異象 ｜ Wheel to zoom, drag to pan</div>
+    </div>
+
+    <aside id="battle-list">
+      <div class="bl-head">
+        <span data-bi="📜 聖經 120 史詩戰局 | 📜 120 Biblical Campaigns">📜 聖經 120 史詩戰局 · 120 Campaigns</span>
+        <small id="bl-progress-sub">三國志8式將領能力 · 地形伏兵 · 連攜夾擊 · 信心論道</small>
+      </div>
+      <div class="bl-filter-wrap">
+        <input type="text" id="bl-search" class="bl-search-input" placeholder="🔍 搜尋篇名、經文、領袖或英文 Search title, verse, hero...">
+        <div class="bl-theater-tabs" id="bl-tabs">
+          <button class="bl-tab active" data-th="all">All (120)</button>
+          <button class="bl-tab" data-th="pentateuch">五經 (20)</button>
+          <button class="bl-tab" data-th="joshua">士師 (15)</button>
+          <button class="bl-tab" data-th="kingdom">列王 (15)</button>
+          <button class="bl-tab" data-th="prophets">先知 (10)</button>
+          <button class="bl-tab" data-th="gospels">福音 (30)</button>
+          <button class="bl-tab" data-th="acts">使徒啟示 (30)</button>
+        </div>
+      </div>
+      <div id="battle-list-items"></div>
+    </aside>
+  </div>
+</div>
+
+<!-- ============ 畫面二：三國志8軍議廳與經文導讀 / War Council & Briefing ============ -->
+<div id="screen-brief" class="screen hidden">
+  <header id="brief-header">
+    <button class="btn ghost" id="btn-brief-back">← 返回全景地圖 / Back to Map</button>
+    <div class="brief-hdr-mid">🕯️ 軍議廳與聖經考釋 · War Council &amp; Scripture Briefing</div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="btn ghost sm" id="btn-lang-brief">🌐 語言切換</button>
+      <button class="btn sm" id="btn-start-battle-top">📯 吹角出征 Start</button>
+    </div>
+  </header>
+  <div id="brief-body"></div>
+</div>
+
+<!-- ============ 畫面三：戰棋對弈沙盤 / Tactical Battle Screen ============ -->
+<div id="screen-game" class="screen hidden">
+  <div id="game-top">
+    <button class="btn ghost sm" id="btn-game-back">🗺 地圖 Map</button>
+    <div id="game-title"></div>
+    <div id="turn-box">
+      <span id="turn-indicator"></span>
+      <span id="thinking" class="hidden">⏳ 敵陣軍議推演中 · Enemy Thinking…</span>
+    </div>
+    <div class="top-btns">
+      <button class="btn ghost sm" id="btn-lang-game">🌐 中英</button>
+      <button class="btn ghost sm" id="btn-quiz-game">📖 庇哩亞問答 (+信心)</button>
+      <button class="btn ghost sm" id="btn-bgm-game">🎵 BGM：開</button>
+      <button class="btn ghost sm" id="btn-scripture-game">📜 經文考釋</button>
+      <button class="btn ghost sm" id="btn-codex-game">🛡️ 兵種圖鑑</button>
+      <button class="btn ghost sm" id="btn-saves-game">💾 存檔</button>
+      <button class="btn ghost sm" id="btn-restart">↻ 重開</button>
+    </div>
+  </div>
+
+  <div id="game-main">
+    <div id="board-area">
+      <div id="sabbath-bar"></div>
+      <div id="ai-banner" class="army-banner"></div>
+      <div id="board-stage">
+        <div id="board-with-labels">
+          <div id="row-labels"></div>
+          <div id="board-stack">
+            <canvas id="terrain-canvas"></canvas>
+            <div id="board"></div>
+            <canvas id="vfx-canvas"></canvas>
+          </div>
+          <div id="col-labels"></div>
+        </div>
+      </div>
+      <div id="terrain-hover-pill" class="terrain-hover-pill">⛰️ 滑鼠移至戰場任一位置，可查閱該格隱含地形特性與防禦加成</div>
+      <div id="player-banner" class="army-banner"></div>
+    </div>
+
+    <div id="side-panel">
+      <!-- 選中角色與三國志8能力面板 -->
+      <div class="panel-card" id="sel-card">
+        <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+          <span>⚔️ 武將與兵種情報 · Unit &amp; Hero</span>
+          <span id="sel-coord-badge" class="badge-pill">點選棋子 Select Unit</span>
+        </div>
+        <div id="sel-box"></div>
+      </div>
+
+      <!-- 信心神蹟與戰術指令 -->
+      <div class="panel-card" id="miracle-card">
+        <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
+          <span>✨ 信心祈禱神蹟 · Faith Miracles</span>
+          <span id="faith-badge" class="faith-pill">信心 Faith 4 / 10</span>
+        </div>
+        <div class="faith-meter-wrap">
+          <div class="faith-bar-bg"><div class="faith-bar-fill" id="faith-bar-fill" style="width:40%"></div></div>
+          <div class="faith-tip" id="faith-status-txt">築壇(a)、擊敵、問答與安息日皆可累積信心</div>
+        </div>
+        <div class="miracle-grid">
+          <button class="miracle-btn" id="btn-miracle-manna">
+            <b>🍞 嗎哪與五餅二魚</b><small>3 信心 · 全員回血+護盾</small>
+          </button>
+          <button class="miracle-btn" id="btn-miracle-waters">
+            <b>🌊 分開紅海約旦河</b><small>4 信心 · 開闢乾地+降敵防</small>
+          </button>
+          <button class="miracle-btn" id="btn-miracle-shofar">
+            <b>📯 耶利哥吹角震牆</b><small>5 信心 · 破牆+全敵降士氣</small>
+          </button>
+          <button class="miracle-btn" id="btn-miracle-gibeon">
+            <b>☀️ 亞雅崙日頭停留</b><small>7 信心 · 連續行動兩回合</small>
+          </button>
+        </div>
+        <div class="tactical-tools-row">
+          <button class="tac-tool-btn" id="btn-tac-endturn" title="結束我方回合 / End Turn">⏭️ 結束回合</button>
+          <button class="tac-tool-btn" id="btn-tac-undo" title="悔棋 / Undo">↩ 悔棋</button>
+          <button class="tac-tool-btn" id="btn-tac-threat" title="敵軍射程警戒 / Threat Grid">👁 警戒</button>
+          <button class="tac-tool-btn" id="btn-tac-hint" title="軍師參謀 / Advisor">💡 參謀</button>
+        </div>
+      </div>
+
+      <div class="panel-card" id="obj-card">
+        <div class="card-title">🎯 戰役勝負與經文目標 · Objectives</div>
+        <div id="obj-text"></div>
+        <div id="obj-progress"></div>
+      </div>
+
+      <div class="panel-card" id="terrain-card">
+        <div class="card-title">⛰️ 戰場地貌與地形加成 · Terrain</div>
+        <div id="terrain-legend"></div>
+      </div>
+
+      <div class="panel-card grow" id="log-card">
+        <div class="card-title">🕯️ 戰役見證實錄 · Battle Chronicle</div>
+        <div id="battle-log"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 彈窗系統 / Modal Overlay ============ -->
+<div id="modal-overlay" class="hidden">
+  <div id="modal-box">
+    <div id="modal-content"></div>
+    <div id="modal-btns"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="art.js"></script>
+<script src="maps.js"></script>
+<script src="audio.js"></script>
+<script src="engine.js"></script>
+</body>
+</html>
