@@ -44,7 +44,7 @@ const TERR_CLASS = {
   "r": "t-rf", "l": "t-rl", "h": "t-hs", "p": "t-pt", "a": "t-af", "=": "t-rd", "H": "t-c zone-bunker"
 };
 
-/* ============ 2. 22 種重設聖約兵種 (RTK8 Stats, Counters & Active Tactics) ============ */
+/* ============ 2. 22 種重設聖約兵種 (五維連攜、相生剋制與祈禱戰法) ============ */
 const PIECE_DEFS = {
   hq: {
     name: "至聖所核心／領袖", en: "Sanctuary Commander", roleZh: "核心主帥", roleEn: "Commander",
@@ -77,10 +77,10 @@ const PIECE_DEFS = {
     name: "基甸火把勇士", en: "Gideon's Torchbearer", roleZh: "夜襲奇兵", roleEn: "Raider",
     hp: 95, atk: 38, def: 16, mov: 4, rng: 1, domain: "land", vehicle: false, value: 320,
     counter: ["artillery","mortar","katyusha"], tacticName: "🔥 火把驚營突擊", tacticEn: "Torch Ambush", tacticCost: 2, tacticType: "burst",
-    tacticDesc: "消耗2信心：造成1.6倍暴擊傷害並震懾敵軍士氣-30！",
+    tacticDesc: "消耗2信心：造成1.6倍驚營重擊並震懾敵軍士氣-30！",
     tacticDescEn: "Cost 2 Faith: 1.6x Ambush Strike & drops enemy Morale by 30.",
-    desc: "高機動突襲兵種（MOV 4），剋制敵方遠程砲陣與法師單位！",
-    enDesc: "High-mobility night raider (MOV 4). Counters ranged artillery & mages."
+    desc: "高機動夜襲奇兵（MOV 4），專剋敵方遠程投石陣與代禱支隊！",
+    enDesc: "High-mobility night raider (MOV 4). Counters ranged slingers & choirs."
   },
   fighter: {
     name: "天使信使", en: "Seraphic Messenger", roleZh: "翼騎斥候", roleEn: "Sky Messenger",
@@ -110,13 +110,13 @@ const PIECE_DEFS = {
     enDesc: "Ultra-durable heavy phalanx (145 HP, 34 DEF). Protects frontlines."
   },
   td: {
-    name: "聖靈寶劍真道", en: "Sword of the Spirit", roleZh: "破甲王牌", roleEn: "Twin-Edge Elite",
+    name: "聖靈寶劍真道", en: "Sword of the Spirit", roleZh: "雙刃精銳", roleEn: "Twin-Edge Elite",
     hp: 125, atk: 50, def: 24, mov: 3, rng: 1, domain: "land", vehicle: true, value: 680,
-    counter: ["tank","hq","armoredtrain"], tacticName: "⚔️ 兩刃利劍破甲", tacticEn: "Twin-Edge Cleave", tacticCost: 3, tacticType: "pierce",
-    tacticDesc: "消耗3信心：無視目標75%防禦力，造成毀滅性真道斬擊！",
+    counter: ["tank","hq","armoredtrain"], tacticName: "⚔️ 兩刃利劍貫陣", tacticEn: "Twin-Edge Cleave", tacticCost: 3, tacticType: "pierce",
+    tacticDesc: "消耗3信心：穿透目標75%堅盾防禦，施展疾風真道斬擊！",
     tacticDescEn: "Cost 3 Faith: Ignores 75% DEF for devastating anti-armor strike!",
-    desc: "「神的道是活潑的，比一切兩刃的劍更快」(來4:12)。專剋重甲藤牌與巨人BOSS！",
-    enDesc: "Premier shock vanguard (50 ATK). Shreds heavy armor and giant bosses."
+    desc: "「神的道是活潑的，比一切兩刃的劍更快」(來4:12)。專剋堅盾戰陣與巨人頭目！",
+    enDesc: "Premier shock vanguard (50 ATK). Shreds heavy shields and giant foes."
   },
   artillery: {
     name: "大衛機弦投石手", en: "David's Slinger", roleZh: "遠程神射", roleEn: "Ranged Slinger",
@@ -194,28 +194,28 @@ const PIECE_DEFS = {
     name: "約旦護航舟", en: "Jordan Escort Galley", roleZh: "快速戰艦", roleEn: "Escort Galley",
     hp: 115, atk: 36, def: 24, mov: 4, rng: 1, domain: "water", vehicle: false, value: 400,
     counter: ["sub","mtb"], tacticName: "⛵ 破浪撞角突進", tacticEn: "Ramming Prow", tacticCost: 2, tacticType: "burst",
-    tacticDesc: "消耗2信心：高速撞擊敵船造成1.5倍傷害，剋制潛魚！",
-    tacticDescEn: "Cost 2 Faith: 1.5x naval ram; counters submarines & skiffs.",
-    desc: "靈活護航戰舟，專職掃蕩深海大魚與蘆葦快艇。",
-    enDesc: "Fast naval escort that hunts subs and light skiffs."
+    tacticDesc: "消耗2信心：高速撞擊敵船造成1.5倍傷害，剋制深海伏兵！",
+    tacticDescEn: "Cost 2 Faith: 1.5x naval ram; counters abyssal creatures & skiffs.",
+    desc: "靈活護航戰舟，專職掃蕩深海大魚伏兵與蘆葦快舟。",
+    enDesc: "Fast naval escort that hunts abyssal creatures and light skiffs."
   },
   cruiser: {
-    name: "加利利福音船", en: "Galilean Gospel Boat", roleZh: "巡洋砲艦", roleEn: "Gospel Cruiser",
+    name: "加利利福音船", en: "Galilean Gospel Boat", roleZh: "近岸福音船", roleEn: "Gospel Galley",
     hp: 120, atk: 38, def: 24, mov: 3, rng: 2, domain: "water", vehicle: false, value: 450,
     counter: ["destroyer","infantry"], tacticName: "📢 湖面傳道平浪", tacticEn: "Coastal Grace", tacticCost: 2, tacticType: "heal_aoe",
-    tacticDesc: "消耗2信心：砲擊敵陣或為2格內友軍回復30 HP！",
+    tacticDesc: "消耗2信心：湖面揚聲威懾敵陣，或為2格內友軍回復30 HP！",
     tacticDescEn: "Cost 2 Faith: Ranged 2-tile strike or +30 HP AoE heal.",
-    desc: "主耶穌向岸邊眾人講道的加利利船，具備2格水面遠射與沿岸支援力。",
-    enDesc: "2-range naval cruiser capable of supporting coastal land troops."
+    desc: "主耶穌向岸邊眾人講道的加利利船，具備2格水面遠攻與沿岸醫治支援。",
+    enDesc: "2-range gospel boat capable of supporting coastal land troops."
   },
   battleship: {
     name: "保羅遠洋大帆船", en: "Alexandrian Galleon", roleZh: "遠洋巨艦", roleEn: "Mission Flagship",
     hp: 155, atk: 48, def: 32, mov: 3, rng: 3, domain: "water", vehicle: false, value: 800,
-    counter: ["cruiser","destroyer","tank"], tacticName: "⚓ 遠洋宣教重砲", tacticEn: "Oceanic Broadside", tacticCost: 3, tacticType: "aoe",
-    tacticDesc: "消耗3信心：3格超遠程重砲齊射，橫掃海面與沿岸敵軍！",
-    tacticDescEn: "Cost 3 Faith: 3-tile broadside AoE barrage across sea & shore!",
-    desc: "亞歷山大遠洋大帆船(徒27:6)。海上最強火力與射程（RNG 3），橫跨地中海！",
-    enDesc: "Supreme heavy warship (RNG 3, 48 ATK) dominating sea and coast."
+    counter: ["cruiser","destroyer","tank"], tacticName: "⚓ 乘風宣教巨浪", tacticEn: "Oceanic Surge", tacticCost: 3, tacticType: "aoe",
+    tacticDesc: "消耗3信心：3格跨海狂瀾奔湧，威懾並橫掃海面與沿岸敵軍！",
+    tacticDescEn: "Cost 3 Faith: 3-tile broadside wave across sea & shore!",
+    desc: "亞歷山大遠洋大帆船(徒27:6)。海上最強戰力與3格射程（RNG 3），橫跨地中海！",
+    enDesc: "Supreme heavy galleon (RNG 3, 48 ATK) dominating sea and coast."
   },
   carrier: {
     name: "得人漁船", en: "Fisher of Men", roleZh: "撒網輔助", roleEn: "Netting Vessel",
@@ -246,7 +246,7 @@ const PIECE_DEFS = {
   }
 };
 
-/* ============ 3. 38 位聖經核心領袖 (三國志8 五維能力 + 雙語金句 + 主動神蹟) ============ */
+/* ============ 3. 38 位聖經核心領袖 (五維屬靈恩賜 + 雙語金句 + 主動神蹟) ============ */
 const BIBLICAL_HEROES = {
   yahweh: {
     id: "yahweh", name: "耶和華（神的靈）", enName: "Spirit of the Lord", title: "創造天地的自有永有者", enTitle: "Creator Almighty",
@@ -611,7 +611,7 @@ const RELICS = [
 
 /* ============ 5. 聖曆七日與榮譽徽章 ============ */
 const CREATION_DAYS = [
-  { day: 1, name: "第一日 · 神說要有光", en: "Day 1 · Let There Be Light", ref: "Gen 1:3", desc: "真光普照，視野清明，全軍暴擊率+10%。", enDesc: "Light shines; +10% Crit chance." },
+  { day: 1, name: "第一日 · 神說要有光", en: "Day 1 · Let There Be Light", ref: "Gen 1:3", desc: "真光普照，視野清明，全軍會心一擊率+10%。", enDesc: "Light shines; +10% Crit chance." },
   { day: 2, name: "第二日 · 諸水之間空氣", en: "Day 2 · Expanse of Sky", ref: "Gen 1:6", desc: "天窗敞開，飛翼與遠程單位攻擊+10%。", enDesc: "Sky opens; +10% Air/Ranged ATK." },
   { day: 3, name: "第三日 · 青草結果之樹", en: "Day 3 · Land & Trees", ref: "Gen 1:11", desc: "樹林與草地駐軍每回合回復+8 HP。", enDesc: "Vegetation heals +8 HP in woods/plains." },
   { day: 4, name: "第四日 · 星宿光體節令", en: "Day 4 · Sun, Moon & Stars", ref: "Gen 1:14", desc: "星宿指引，全軍士氣回復+10。", enDesc: "Stars guide; +10 Morale to all." },
@@ -697,7 +697,7 @@ const CHAPTER_CATALOG = [
   [46, "kingdom", "列王紀上 19:8-18", "1 Kings 19:8-18", "何烈山微小聲音七千義士", "Still Small Voice at Horeb", 588, 466, "defend", "elijah", "theme-bible-sinai", "火後有微小安靜的聲音……我在以色列人中為自己留下七千人。", "After the fire came a gentle whisper... I reserve seven thousand in Israel.", "耶洗別追殺令", "Jezebel's Hunt"],
   [47, "kingdom", "列王紀下 2:1-14", "2 Kings 2:1-14", "旋風火車升天加倍靈恩", "Whirlwind & Fire Chariot", 656, 344, "breakthrough", "elisha", "theme-bible-redsea", "忽有火車火馬將二人隔開，以利亞就乘旋風升天去了。", "Suddenly a chariot of fire and horses of fire appeared, and Elijah went up in a whirlwind.", "約旦激流攔阻", "Raging Jordan Waters"],
   [48, "kingdom", "列王紀下 6:8-23", "2 Kings 6:8-23", "多坍滿山火車火馬圍繞", "Chariots of Fire at Dothan", 647, 322, "defend", "elisha", "theme-bible-canaan", "不要懼怕！與我們同在的，比與他們同在的更多。", "Those who are with us are more than those who are with them.", "亞蘭王圍城車騎大軍", "Aramean Chariot Siege"],
-  [49, "kingdom", "歷代志下 20:1-25", "2 Chronicles 20:1-25", "約沙法詩班讚美破聯軍", "Jehoshaphat's Choir Victory", 648, 358, "annihilate", "jehoshaphat", "theme-bible-jerusalem", "眾人方唱歌讚美的時候，耶和華就派伏兵擊殺敵軍。", "As they began to sing and praise, the LORD set ambushes against the enemy.", "摩押亞捫西珥三國聯軍", "Three-Nation Coalition"],
+  [49, "kingdom", "歷代志下 20:1-25", "2 Chronicles 20:1-25", "約沙法詩班讚美破聯軍", "Jehoshaphat's Choir Victory", 648, 358, "annihilate", "jehoshaphat", "theme-bible-jerusalem", "眾人方唱歌讚美的時候，耶和華就派伏兵擊殺敵軍。", "As they began to sing and praise, the LORD set ambushes against the enemy.", "摩押亞捫以東三邦聯軍", "Three-Nation Coalition"],
   [50, "kingdom", "列王紀下 19:14-35", "2 Kings 19:14-35", "希西家禱告使者夜破亞述", "Hezekiah's Prayer vs. Assyria", 646, 349, "defend", "hezekiah", "theme-bible-jerusalem", "耶和華的使者出去，在亞述營中殺了十八萬五千人。", "The angel of the LORD went out and put to death a hundred and eighty-five thousand in the Assyrian camp.", "亞述王西拿基立大軍", "Sennacherib's Assyrian Army"],
 
   [51, "prophets", "以賽亞書 6:1-8", "Isaiah 6:1-8", "至高寶座紅炭沾唇蒙差", "Isaiah's Throne Vision", 646, 347, "capture", "isaiah", "theme-bible-jerusalem", "我在這裡，請差遣我！", "Here am I. Send me!", "蒙脂油與昏暗世俗", "Dulled Hearts & Darkness"],
@@ -1075,4 +1075,169 @@ const SCRIPTURE_CARDS = [
     }
   }
 ];
+
+/* ============ 10. 戰場生命抉擇事件 · Living Scripture Choices ============ */
+const COVENANT_CHOICE_EVENTS = {
+  pentateuch: {
+    icon: "⛰️", title: "利非訂山頂的呼求", enTitle: "Prayers on the Ridge of Rephidim",
+    ref: "出埃及記 17:11-12", enRef: "Exodus 17:11-12",
+    story: "前方戰鼓震天，約書亞正在山谷迎敵；山崗上摩西高舉的手杖漸感沉重——亞倫與戶珥奔上前來左右扶持！此刻你帶領全軍作何抉擇？",
+    enStory: "Battle rages in the valley while Moses' lifted hands grow heavy on the hill—Aaron and Hur rush to hold them up. How will your host respond?",
+    options: [
+      {
+        label: "🙏 扶手同心仰望神蹟 (+2 信心 · 全軍回血 +25 HP 並獲護盾)",
+        enLabel: "🙏 Uphold His Hands (+2 Faith, +25 HP & Divine Shield to all)",
+        apply(st) {
+          st.faith = Math.min(10, st.faith + 2);
+          for (const u of piecesOf(st, "player")) { u.hp = Math.min(u.maxHp, u.hp + 25); u.entrenched = true; VFX.addRing(u.r, u.c, "#ffe688"); }
+          return "🙏 亞倫與戶珥左右扶持！+2 信心、全軍回復 +25 HP 並蒙神聖護盾！";
+        }
+      },
+      {
+        label: "⚔️ 剛強迎戰不看環境 (全軍士氣 100 · 本局攻擊 +5)",
+        enLabel: "⚔️ Press Forward in Valor (100 Morale & +5 ATK)",
+        apply(st) {
+          for (const u of piecesOf(st, "player")) { u.morale = 100; u.atk += 5; VFX.addText(u.r, u.c, "ATK+5!", "#ffe688"); }
+          return "⚔️ 約書亞聞訊振奮！全軍進入聖靈熱忱(士氣100)且攻擊永久 +5！";
+        }
+      }
+    ]
+  },
+  joshua: {
+    icon: "🔥", title: "哈律泉夜襲：瓦瓶與火把", enTitle: "Gideon's Pitchers & Torches",
+    ref: "士師記 7:19-20", enRef: "Judges 7:19-20",
+    story: "三更換更之際，黑夜籠罩營盤。手握空瓶與火把的勇士屏息以待——是要趁暗隱蔽合圍，還是齊聲吹角打破瓦瓶震驚敵膽？",
+    enStory: "At the middle watch of the night, your torchbearers crouch around the valley with trumpets and empty jars. Strike with thunder or steady the line?",
+    options: [
+      {
+        label: "📯 齊碎瓦瓶大呼得勝 (全敵士氣 -28 · 防禦 -4)",
+        enLabel: "📯 Shatter the Jars! (Enemies -28 Morale & -4 DEF)",
+        apply(st) {
+          for (const f of piecesOf(st, "ai")) { f.morale = Math.max(0, f.morale - 28); f.def = Math.max(4, f.def - 4); VFX.addText(f.r, f.c, "驚慌!", "#ffae42"); }
+          return "📯 瓦瓶應聲破碎、火光衝天！敵陣大亂士氣驟降！";
+        }
+      },
+      {
+        label: "🛡️ 穩守崗位如水不動 (全軍防禦 +5 · 獲得護盾 🛡️)",
+        enLabel: "🛡️ Stand Firm at Your Post (+5 DEF & Divine Shield)",
+        apply(st) {
+          for (const u of piecesOf(st, "player")) { u.def += 5; u.entrenched = true; VFX.addRing(u.r, u.c, "#68d8f5"); }
+          return "🛡️ 各站在本處四圍站住！全員披戴神聖護盾且防禦 +5！";
+        }
+      }
+    ]
+  },
+  kingdom: {
+    icon: "🪨", title: "以拉谷的抉擇：銅甲抑或五石？", enTitle: "Valley of Elah: Armor or Smooth Stones?",
+    ref: "撒母耳記上 17:39-45", enRef: "1 Samuel 17:39-45",
+    story: "戰前有人遞上沉重銅盔與鎖子甲，然而牧童深知這不是自己習慣的兵器——「我來攻擊你，是靠著萬軍之耶和華的名！」",
+    enStory: "Royal bronze armor weighs heavily on your shoulders, while five smooth stones wait in the brook. Which way will you fight?",
+    options: [
+      {
+        label: "🪨 卸下重甲取五光滑石 (+2 信心 · 全軍攻擊 +6)",
+        enLabel: "🪨 Choose the Five Smooth Stones (+2 Faith & +6 ATK to all)",
+        apply(st) {
+          st.faith = Math.min(10, st.faith + 2);
+          for (const u of piecesOf(st, "player")) { u.atk += 6; VFX.addText(u.r, u.c, "順從+6!", "#ffe688"); }
+          return "🪨 輕裝上陣單單信靠主名！獲得 +2 信心，全軍攻擊 +6！";
+        }
+      },
+      {
+        label: "🎵 利未詩班先行稱謝 (全軍回血 +30 · 士氣補滿至 100)",
+        enLabel: "🎵 Send the Praise Choir Ahead (+30 HP & 100 Morale)",
+        apply(st) {
+          for (const u of piecesOf(st, "player")) { u.hp = Math.min(u.maxHp, u.hp + 30); u.morale = 100; VFX.addParticles(u.r, u.c, "#72f59a", 8); }
+          return "🎵 歌聲響起時伏兵已備！全軍回復 +30 HP、士氣沸騰！";
+        }
+      }
+    ]
+  },
+  prophets: {
+    icon: "🔥", title: "多坍清晨：開我僕人的眼目", enTitle: "Sunrise at Dothan: Open His Eyes",
+    ref: "列王紀下 6:16-17", enRef: "2 Kings 6:16-17",
+    story: "清晨城外鐵騎環伺，少年僕人神色驚惶；先知卻平靜祈求：「耶和華啊，求你開這少年人的眼目！」——剎那間山頭佈滿榮光。",
+    enStory: "Surrounding armies choke the dawn roads, yet the prophet prays calmly for his servant's eyes to open to unseen heavenly hosts.",
+    options: [
+      {
+        label: "🐎 看見滿山火車火馬 (於主帥旁顯現「多坍火車火馬」助戰!)",
+        enLabel: "🐎 Behold Chariots of Fire (Summon Chariots of Fire near Leader)",
+        apply(st) {
+          const k = findKing(st, "player");
+          if (k) {
+            for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1],[-1,1],[-1,-1]]) {
+              const nr = k.r + dr, nc = k.c + dc;
+              if (inBounds(st, nr, nc) && !st.board[nr][nc] && canStand(PIECE_DEFS.armoredtrain, terrAt(st, nr, nc))) {
+                st.board[nr][nc] = spawnUnit(P("armoredtrain", nr, nc), "player", selectedDifficulty, getRelicBonuses());
+                VFX.addRing(nr, nc, "#ffaa44");
+                return "🐎 與我們同在的比與他們同在的更多！天火馳援抵達陣前！";
+              }
+            }
+          }
+          for (const u of piecesOf(st, "player")) { u.atk += 8; u.entrenched = true; }
+          return "🐎 滿山天軍庇護！全軍攻擊 +8 並獲護盾！";
+        }
+      },
+      {
+        label: "🕯️ 但以理向耶路撒冷屈膝 (+3 信心 · 全軍披戴 🛡️)",
+        enLabel: "🕯️ Kneel in Steady Prayer (+3 Faith & Divine Shield to all)",
+        apply(st) {
+          st.faith = Math.min(10, st.faith + 3);
+          for (const u of piecesOf(st, "player")) { u.entrenched = true; VFX.addRing(u.r, u.c, "#68d8f5"); }
+          return "🕯️ 一日三次坦然禱告！+3 信心，全員蒙神聖護盾！";
+        }
+      }
+    ]
+  },
+  gospels: {
+    icon: "🍞", title: "青草地上的五餅二魚", enTitle: "Five Loaves on the Green Grass",
+    ref: "約翰福音 6:9-12", enRef: "John 6:9-12",
+    story: "黃昏將近，群眾隨行疲乏，手邊只有孩童獻上的五個大麥餅、兩條小魚。面對巨大的需要，你要如何憑信心擺上所有？",
+    enStory: "Dusk approaches and supplies look impossibly small—only five barley loaves and two fish from a boy. How will you respond in faith?",
+    options: [
+      {
+        label: "🧺 舉目祝謝分給眾人 (全軍回血 +40 HP · 獲得 +1 信心)",
+        enLabel: "🧺 Give Thanks & Distribute (+40 HP to all & +1 Faith)",
+        apply(st) {
+          st.faith = Math.min(10, st.faith + 1);
+          for (const u of piecesOf(st, "player")) { u.hp = Math.min(u.maxHp, u.hp + 40); VFX.addText(u.r, u.c, "+40 HP", "#72f59a"); }
+          return "🍞 在神手中微小的奉獻化為十二籃的餘剩！全員回復 +40 HP！";
+        }
+      },
+      {
+        label: "🌊 定睛望主踏出水船 (全軍士氣 100 · 全員攻擊 +5)",
+        enLabel: "🌊 Step Out Onto the Waves (100 Morale & +5 ATK)",
+        apply(st) {
+          for (const u of piecesOf(st, "player")) { u.morale = 100; u.atk += 5; VFX.addRing(u.r, u.c, "#8ee5ff"); }
+          return "🌊 只要定睛仰望主，風浪亦成履坦平地！全軍士氣滿盈、攻擊 +5！";
+        }
+      }
+    ]
+  },
+  acts: {
+    icon: "⛓️", title: "腓立比牢獄的半夜歌聲", enTitle: "Midnight Hymns in the Inner Prison",
+    ref: "使徒行傳 16:25-26", enRef: "Acts 16:25-26",
+    story: "腳上上了木狗、背上帶著鞭傷，最深的幽暗籠罩半夜。眾囚犯都在側耳聽著——此刻你要發出怨言，還是唱起讚美的詩歌？",
+    enStory: "With stocks on their feet in the deepest cell at midnight, will the witnesses yield to despair or lift up a song of praise?",
+    options: [
+      {
+        label: "🎶 半夜唱詩讚美震開鎖鏈 (敵軍防禦 -5 · +2 信心 · 榮耀 +12)",
+        enLabel: "🎶 Sing at Midnight! (Enemy -5 DEF, +2 Faith & +12 Heaven Glory)",
+        apply(st) {
+          st.faith = Math.min(10, st.faith + 2);
+          const h = ensureHeavenState(); h.glory += 12; saveUserStats();
+          for (const f of piecesOf(st, "ai")) { f.def = Math.max(4, f.def - 5); f.entrenched = false; }
+          return "🎶 地大震動、監門全開！+2 信心與 +12 天城榮耀，敵陣壁壘瓦解！";
+        }
+      },
+      {
+        label: "📖 如庇哩亞人同心查驗聖經 (全員獲經卷悟性 EXP+45 · 🛡️ 護盾)",
+        enLabel: "📖 Examine Scripture Eagerly (+45 EXP & Divine Shield to all)",
+        apply(st) {
+          for (const u of piecesOf(st, "player")) { u.entrenched = true; awardExp(st, u, 45); }
+          return "📖 真理使人得以自由！全軍領受啟發大幅升級成長並獲護盾！";
+        }
+      }
+    ]
+  }
+};
 

@@ -19,7 +19,7 @@
         <img src="assets/cover-art.jpg" alt="Crest" class="brand-crest" onerror="this.style.display='none'">
         <div>
           <h1 id="hdr-title">📜 聖約經緯：永恆對局 <span class="en-sub">Covenant Chronicles</span></h1>
-          <div class="subtitle" id="hdr-subtitle">三國志8式聖經策略戰棋 RPG ｜ 36 位領袖 · 120 卷史詩戰局 · 中英雙語庇哩亞查經版</div>
+          <div class="subtitle" id="hdr-subtitle">聖約史詩策略對局 ｜ 38 位聖經領袖 · 120 卷活潑戰局 · 中英雙語經卷之旅</div>
         </div>
       </div>
     </div>
@@ -28,11 +28,11 @@
       <div class="cmd-rank-pill" id="btn-honors-map" title="雲彩見證人榜與聖物勳章 / Hall of Witnesses"></div>
       <button class="btn ghost sm" id="btn-bgm-toggle">🎵 聖樂 BGM：開</button>
       <button class="btn ghost sm" id="btn-heaven-map">🏛️ 天堂建造 Heaven</button>
-      <button class="btn ghost sm" id="btn-relics-map">👑 聖物軍械庫</button>
-      <button class="btn ghost sm" id="btn-heroes-map">⚔️ 36 聖經英傑錄</button>
-      <button class="btn ghost sm" id="btn-codex-map">🛡️ 22 兵種圖鑑</button>
+      <button class="btn ghost sm" id="btn-relics-map">👑 全副軍裝</button>
+      <button class="btn ghost sm" id="btn-heroes-map">⚔️ 38 聖經英傑錄</button>
+      <button class="btn ghost sm" id="btn-codex-map">🛡️ 22 聖約兵團</button>
       <button class="btn ghost sm" id="btn-saves-map">💾 聖卷存檔</button>
-      <button class="btn ghost sm" id="btn-help-map">❔ 戰術與神學指南</button>
+      <button class="btn ghost sm" id="btn-help-map">❔ 啟程指南</button>
     </div>
   </header>
 
@@ -144,7 +144,7 @@
     <aside id="battle-list">
       <div class="bl-head">
         <span data-bi="📜 聖經 120 史詩戰局 | 📜 120 Biblical Campaigns">📜 聖經 120 史詩戰局 · 120 Campaigns</span>
-        <small id="bl-progress-sub">三國志8式將領能力 · 地形伏兵 · 連攜夾擊 · 信心論道</small>
+        <small id="bl-progress-sub">領袖五維恩賜 · 地形奇兵 · 同心連攜 · 信心論道</small>
       </div>
       <div class="bl-filter-wrap">
         <input type="text" id="bl-search" class="bl-search-input" placeholder="🔍 搜尋篇名、經文、領袖或英文 Search title, verse, hero...">
@@ -163,11 +163,11 @@
   </div>
 </div>
 
-<!-- ============ 畫面二：三國志8軍議廳與經文導讀 / War Council & Briefing ============ -->
+<!-- ============ 畫面二：聖幕帷幄與經卷序幕 / Sanctuary Council & Story ============ -->
 <div id="screen-brief" class="screen hidden">
   <header id="brief-header">
     <button class="btn ghost" id="btn-brief-back">← 返回全景地圖 / Back to Map</button>
-    <div class="brief-hdr-mid">🕯️ 軍議廳與聖經考釋 · War Council &amp; Scripture Briefing</div>
+    <div class="brief-hdr-mid">🕯️ 聖幕帷幄 · 經卷歷史序幕 ｜ Sanctuary Council &amp; Living Word</div>
     <div style="display:flex;gap:8px;align-items:center">
       <button class="btn ghost sm" id="btn-lang-brief">🌐 語言切換</button>
       <button class="btn sm" id="btn-start-battle-top">📯 吹角出征 Start</button>
@@ -176,20 +176,20 @@
   <div id="brief-body"></div>
 </div>
 
-<!-- ============ 畫面三：戰棋對弈沙盤 / Tactical Battle Screen ============ -->
+<!-- ============ 畫面三：戰地對弈沙盤 / Tactical Battle Screen ============ -->
 <div id="screen-game" class="screen hidden">
   <div id="game-top">
     <button class="btn ghost sm" id="btn-game-back">🗺 地圖 Map</button>
     <div id="game-title"></div>
     <div id="turn-box">
       <span id="turn-indicator"></span>
-      <span id="thinking" class="hidden">⏳ 敵陣軍議推演中 · Enemy Thinking…</span>
+      <span id="thinking" class="hidden">⏳ 敵陣正在調兵遣將… · Adversary Moving…</span>
     </div>
     <div class="top-btns">
       <button class="btn ghost sm" id="btn-lang-game">🌐 中英</button>
-      <button class="btn ghost sm" id="btn-quiz-game">📖 庇哩亞問答 (+信心)</button>
+      <button class="btn ghost sm" id="btn-quiz-game">✨ 庇哩亞尋寶 (+信心)</button>
       <button class="btn ghost sm" id="btn-bgm-game">🎵 BGM：開</button>
-      <button class="btn ghost sm" id="btn-scripture-game">📜 經文考釋</button>
+      <button class="btn ghost sm" id="btn-scripture-game">📜 經卷脈絡</button>
       <button class="btn ghost sm" id="btn-codex-game">🛡️ 兵種圖鑑</button>
       <button class="btn ghost sm" id="btn-saves-game">💾 存檔</button>
       <button class="btn ghost sm" id="btn-restart">↻ 重開</button>
@@ -219,11 +219,11 @@
     </div>
 
     <div id="side-panel">
-      <!-- 選中角色與三國志8能力面板 -->
+      <!-- 選中領袖與五維恩賜面板 -->
       <div class="panel-card" id="sel-card">
         <div class="card-title" style="display:flex;justify-content:space-between;align-items:center">
-          <span>⚔️ 武將與兵種情報 · Unit &amp; Hero</span>
-          <span id="sel-coord-badge" class="badge-pill">點選棋子 Select Unit</span>
+          <span>⚔️ 聖約領袖與兵團 · Leader &amp; Host</span>
+          <span id="sel-coord-badge" class="badge-pill">點選部隊 Select Unit</span>
         </div>
         <div id="sel-box"></div>
       </div>
@@ -257,7 +257,7 @@
           <button class="tac-tool-btn" id="btn-tac-endturn" title="結束我方回合 / End Turn">⏭️ 結束</button>
           <button class="tac-tool-btn" id="btn-tac-undo" title="悔棋 / Undo">↩ 悔棋</button>
           <button class="tac-tool-btn" id="btn-tac-threat" title="敵軍射程警戒 / Threat Grid">👁 警戒</button>
-          <button class="tac-tool-btn" id="btn-tac-hint" title="軍師參謀 / Advisor">💡 參謀</button>
+          <button class="tac-tool-btn" id="btn-tac-hint" title="智慧指引 / Counsel">🕯️ 指引</button>
         </div>
       </div>
 

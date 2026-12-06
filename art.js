@@ -615,7 +615,7 @@ function terrainTileSvg(ch) {
 
 function renderRadarSvg(stats) {
   const vals = [stats.ldr || 80, stats.war || 80, stats.int || 80, stats.fai || 80, stats.cha || 80];
-  const labels = ["統率", "武力", "智力", "信仰", "魅力"];
+  const labels = ["統御", "勇武", "謀略", "信心", "感召"];
   const cx = 68, cy = 62, maxR = 40;
   const pt = (idx, r) => {
     const ang = -Math.PI / 2 + (idx * 2 * Math.PI) / 5;

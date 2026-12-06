@@ -163,7 +163,7 @@ function applyLanguageToStaticUI() {
   }
 }
 
-/* ============ 2. 60fps Canvas 戰棋特效引擎 (VFX) ============ */
+/* ============ 2. 60fps Canvas 聖光戰陣特效引擎 (VFX) ============ */
 const VFX = {
   effects: [],
   rafId: null,
@@ -304,7 +304,7 @@ const VFX = {
   }
 };
 
-/* ---- 神聖聖光束與浮光粒子層 (AmbientFX) + 三國志8切入技橫幅 ---- */
+/* ---- 神聖聖光束與浮光粒子層 (AmbientFX) + 領袖恩賜切入橫幅 ---- */
 const AmbientFX = {
   canvas: null,
   ctx: null,
@@ -405,7 +405,7 @@ function showCutIn(title, sub, portraitImg = "assets/cover-art.jpg") {
   }, 1950);
 }
 
-/* ============ 3. 戰棋空間尋路、移動與攻擊距離計算 ============ */
+/* ============ 3. 聖地行軍尋路與射程距離計算 ============ */
 function inBounds(st, r, c) { return r >= 0 && r < st.rows && c >= 0 && c < st.cols; }
 function terrAt(st, r, c) { return (st.battle.terrain[r] && st.battle.terrain[r][c]) || "."; }
 function coordName(st, r, c) { return `${String.fromCharCode(65 + c)}${st.rows - r}`; }
@@ -646,6 +646,8 @@ function renderWorldMapPins() {
     if (!q && activeMapRealm === "world" && CELESTIAL_IDS.has(b.id)) return false;
     const h = BIBLICAL_HEROES[b.heroId];
     if (q && !(
+      String(b.id) === q ||
+      String(b.id).padStart(3, "0").includes(q) ||
       b.nameZh.toLowerCase().includes(q) ||
       b.nameEn.toLowerCase().includes(q) ||
       b.ref.toLowerCase().includes(q) ||
@@ -709,7 +711,7 @@ function renderWorldMapPins() {
       <img src="${eh.portraitImg || "assets/portrait-david.jpg"}" alt="${eh.enName}">
       <div>
         <div style="color:var(--accent);font-weight:800;font-size:12.5px">👑 ${T(eh.name, eh.enName)}</div>
-        <div style="font-size:10.5px;color:#ffe180">LDR:${eh.ldr} WAR:${eh.war} INT:${eh.int} FAI:${eh.fai}</div>
+        <div style="font-size:10.5px;color:#ffe180">統御:${eh.ldr} 勇武:${eh.war} 謀略:${eh.int} 信心:${eh.fai}</div>
         <div style="font-size:10.5px;color:var(--dim)">${realmName} · ${eraWon} / ${filteredList.length}</div>
       </div>
     `;
@@ -724,7 +726,7 @@ function renderWorldMapPins() {
       hoverCard.innerHTML = `
         <div style="color:var(--accent);font-weight:800;font-size:13.5px">#${b.id} ${T(b.nameZh, b.nameEn)}</div>
         <div style="color:#ffe180;font-size:11px;margin:2px 0">📖 ${T(b.ref, b.enRef)} ｜ ${T(b.formationZh, b.formationEn)}</div>
-        <div style="color:#75d4a9;font-size:11px;margin-bottom:4px">👑 ${T(h.name, h.enName)} (LDR:${h.ldr} WAR:${h.war} FAI:${h.fai})</div>
+        <div style="color:#75d4a9;font-size:11px;margin-bottom:4px">👑 ${T(h.name, h.enName)} (統御:${h.ldr} 勇武:${h.war} 信心:${h.fai})</div>
         <div style="color:#ff9c9c;font-size:11px;margin-bottom:4px">⚔️ ${T(b.foeZh, b.foeEn)}</div>
         <div style="color:var(--text);font-size:11.5px;line-height:1.45">「${langMode === "en" ? b.quoteEn : b.quoteZh}」</div>
         ${langMode === "bi" ? `<div style="color:#b8cde0;font-size:10.5px;font-style:italic;margin-top:2px">"${b.quoteEn}"</div>` : ""}
@@ -755,7 +757,22 @@ function renderWorldMapPins() {
   });
 }
 
-/* ============ 5. 畫面二：三國志8軍議廳與導讀 ============ */
+/* ============ 5. 畫面二：聖幕帷幄與經卷歷史序幕 ============ */
+function buildStoryPrologueHtml(battle, hero) {
+  const arcMap = {
+    pentateuch: T(`在創世與出埃及的救贖黎明中，${hero.name}正面臨「${battle.foeZh}」的考驗，每一步順服都改寫聖約歷史。`, `At the dawn of Creation and Exodus, ${hero.enName} faces "${battle.foeEn}" — every step of faith shapes the covenant story.`),
+    joshua:     T(`踏入應許之地的征途上，${hero.name}率領百姓面對「${battle.foeZh}」，單憑人的力量絕難勝過，唯有神親自爭戰！`, `Entering the Promised Land, ${hero.enName} confronts "${battle.foeEn}" where triumph comes not by sword alone, but by trusting the LORD.`),
+    kingdom:    T(`以色列王國風雲激盪之際，${hero.name}在列強與「${battle.foeZh}」環伺下挺身而出，以敬畏與膽識守護錫安。`, `Amid Israel's royal drama, ${hero.enName} rises against "${battle.foeEn}" with worship, wisdom, and covenant courage.`),
+    prophets:   T(`在國難、被擄與回歸的暗夜裡，先知${hero.name}挺立於「${battle.foeZh}」眼前，為世代點燃神不滅的應許明燈。`, `In the night of exile and rebuilding, ${hero.enName} stands unshaken before "${battle.foeEn}" to keep God's promise shining.`),
+    gospels:    T(`天國的福音如晨光臨到加利利與猶大！跟隨${hero.name}在「${battle.nameZh}」見證「${battle.foeZh}」如何在恩典與真理前瓦解。`, `The Gospel breaks like dawn across Galilee! Witness how "${battle.foeEn}" yields before grace and truth in "${battle.nameEn}".`),
+    acts:       T(`五旬節聖靈風起，福音自耶路撒冷奔向地極！與${hero.name}一同跨過「${battle.foeZh}」，將基督的名見證到萬邦。`, `From Jerusalem to Rome, march with ${hero.enName} past "${battle.foeEn}" as the Spirit carries the Gospel to the ends of the earth!`)
+  };
+  const nextRelic = RELICS.find(r => userStats.wonIds.length < r.need);
+  const relicHint = nextRelic
+    ? ` ｜ 🎁 ${T(`距解鎖聖物【${nextRelic.name}】還差 ${nextRelic.need - userStats.wonIds.length} 卷`, `${nextRelic.need - userStats.wonIds.length} win(s) to unlock ${nextRelic.en}`)}`
+    : "";
+  return `<div class="brief-story-hook">📖 <b>${T("歷史脈絡", "Story Prologue")}：</b>${arcMap[battle.theater] || ""}<span style="color:var(--accent);font-size:11.5px">${relicHint}</span></div>`;
+}
 function showScreen(id) {
   for (const s of ["screen-map", "screen-brief", "screen-game", "screen-heaven"]) {
     const el = document.getElementById(s);
@@ -811,22 +828,23 @@ function openBriefing(battle) {
         <span class="en-verse">"${battle.quoteEn}"</span>
         <small>—— ${T(battle.ref, battle.enRef)}</small>
       </div>
+      ${buildStoryPrologueHtml(battle, hero)}
 
       <div class="brief-cols">
         <div>
           <div class="brief-card">
-            <h3>👑 ${T("主將三國志8能力評鑑", "Commander RTK8 Attributes")}：${T(hero.name, hero.enName)}</h3>
+            <h3>👑 ${T("領袖屬靈五維恩賜", "Leader Spiritual Attributes")}：${T(hero.name, hero.enName)}</h3>
             <div class="rtk-hero-box">
               <div class="hero-portrait-frame">${heroPortraitHtml(hero.id)}</div>
               ${renderRadarSvg({ ldr: hero.ldr + rb.heroBoost, war: hero.war + rb.heroBoost, int: hero.int + rb.heroBoost, fai: hero.fai + rb.heroBoost, cha: hero.cha + rb.heroBoost })}
               <div style="flex:1;min-width:190px">
                 <div style="font-size:12.5px;color:#ffe180;font-weight:700">${T(hero.title, hero.enTitle)}</div>
                 <div class="rtk-stats-grid">
-                  <div class="rtk-stat-cell"><span class="st-lbl">統率 LDR</span><span class="st-val">${hero.ldr + rb.heroBoost}</span></div>
-                  <div class="rtk-stat-cell"><span class="st-lbl">武力 WAR</span><span class="st-val">${hero.war + rb.heroBoost}</span></div>
-                  <div class="rtk-stat-cell"><span class="st-lbl">智力 INT</span><span class="st-val">${hero.int + rb.heroBoost}</span></div>
-                  <div class="rtk-stat-cell"><span class="st-lbl">信仰 FAI</span><span class="st-val">${hero.fai + rb.heroBoost}</span></div>
-                  <div class="rtk-stat-cell"><span class="st-lbl">魅力 CHA</span><span class="st-val">${hero.cha + rb.heroBoost}</span></div>
+                  <div class="rtk-stat-cell"><span class="st-lbl">統御 Ldr</span><span class="st-val">${hero.ldr + rb.heroBoost}</span></div>
+                  <div class="rtk-stat-cell"><span class="st-lbl">勇武 Val</span><span class="st-val">${hero.war + rb.heroBoost}</span></div>
+                  <div class="rtk-stat-cell"><span class="st-lbl">謀略 Wis</span><span class="st-val">${hero.int + rb.heroBoost}</span></div>
+                  <div class="rtk-stat-cell"><span class="st-lbl">信心 Fai</span><span class="st-val">${hero.fai + rb.heroBoost}</span></div>
+                  <div class="rtk-stat-cell"><span class="st-lbl">感召 Gra</span><span class="st-val">${hero.cha + rb.heroBoost}</span></div>
                 </div>
                 <div style="font-size:12px;color:var(--text);line-height:1.55">
                   <b>${T(hero.skillName, hero.skillEn)}：</b>${T(hero.skillDesc, hero.skillDescEn)}
@@ -881,7 +899,7 @@ function openBriefing(battle) {
               </div>
               <div class="ai-card ${selectedDifficulty===3?"selected":""}" data-diff="3">
                 <div class="ai-name">👑 ${T("雲彩得勝者", "Conqueror")} ★★★</div>
-                <div class="ai-desc">${T("敵帥屬性強化，考驗三國志8級謀略！", "High-stakes boss stats & smart AI.")}</div>
+                <div class="ai-desc">${T("敵帥堅壁頑抗，考驗深謀遠略與信心決策！", "High-stakes boss stats & sharp tactics.")}</div>
               </div>
             </div>
           </div>
@@ -997,6 +1015,7 @@ function startBattle(battle) {
     lastMove: null,
     captured: { player: [], ai: [] },
     usedCards: [],
+    choiceUsed: false,
     historyStack: [],
     over: false,
     busy: false
@@ -1198,7 +1217,7 @@ async function onCellClick(r, c) {
   }
 }
 
-/* ============ 8. 行軍動畫與三國志8戰鬥計算 ============ */
+/* ============ 8. 行軍動畫與戰鬥計算 ============ */
 function saveSnapshot() {
   state.historyStack.push(JSON.stringify({
     terrain: state.battle.terrain,
@@ -1418,11 +1437,11 @@ async function executeAttack(att, tr, tc, mult = 1.0, ignoreDef = 0) {
       if (cBlocked) att.entrenched = false;
       att.hp = Math.max(0, att.hp - cDmg);
       VFX.addSlash(att.r, att.c, "#ff9999");
-      VFX.addText(att.r, att.c, `反擊 -${cDmg}`, "#ff9494", 13);
+      VFX.addText(att.r, att.c, `還擊 -${cDmg}`, "#ff9494", 13);
       if (att.hp <= 0) {
         st.board[att.r][att.c] = null;
         st.captured[target.side].push(att.type);
-        addLog(`⚠️ 「${T(attDef.name, attDef.en)}」在反擊中重創退場！`, "warn");
+        addLog(`⚠️ 「${T(attDef.name, attDef.en)}」在敵軍還擊下重創退場！`, "warn");
       }
     }
   }
@@ -1439,7 +1458,7 @@ async function executeAttack(att, tr, tc, mult = 1.0, ignoreDef = 0) {
   checkVictoryAfterAction();
 }
 
-/* ============ 9. 兵種戰法技能與英雄論道單挑 (RTK8 Duel) ============ */
+/* ============ 9. 兵團恩賜戰法與信心論道對決 ============ */
 async function executeUnitTacticOnTarget(u, tr, tc) {
   const st = state;
   const def = PIECE_DEFS[u.type];
@@ -1544,7 +1563,7 @@ function triggerUnitSelfTactic(u) {
   buildBoard(); updateAllPanels(); renderSelectedUnitCard(null);
 }
 
-/* ============ 10. 三國志8 信心論道 / 英雄單挑系統 ============ */
+/* ============ 10. 聖約領袖 · 信心論道與英傑對陣系統 ============ */
 function startHeroDuel(heroUnit, bossUnit) {
   if (!state || state.duelUsed || state.over) return;
   const hero = BIBLICAL_HEROES[heroUnit.heroId];
@@ -1552,12 +1571,12 @@ function startHeroDuel(heroUnit, bossUnit) {
 
   const renderDuel = (msg = "") => {
     openModal(`
-      <h2>⚔️ ${T("三國志8式 · 信心論道與英傑單挑", "Heroic Duel & Theological Debate")}</h2>
+      <h2>⚔️ ${T("信心論道 · 英傑陣前對決", "Faith Debate & Heroic Clash")}</h2>
       <div class="duel-arena">
         <div class="duel-side">
           <div class="hero-portrait-frame" style="margin:0 auto 6px">${heroPortraitHtml(hero.id)}</div>
           <b style="color:#75d4a9">${T(hero.name, hero.enName)}</b>
-          <div style="font-size:11px;color:#ffe180">WAR:${hero.war} · INT:${hero.int} · FAI:${hero.fai}</div>
+          <div style="font-size:11px;color:#ffe180">勇武:${hero.war} · 謀略:${hero.int} · 信心:${hero.fai}</div>
           <div style="font-size:18px;font-weight:900;color:var(--good);margin-top:4px">${pScore} 勝</div>
         </div>
         <div class="duel-vs">VS<div style="font-size:11px;color:var(--dim)">Round ${Math.min(3, round)} / 3</div></div>
@@ -1647,7 +1666,7 @@ function renderSelectedUnitCard(p) {
   const badge = document.getElementById("sel-coord-badge");
   if (!p) {
     badge.textContent = T("點選棋子", "Select Unit");
-    box.innerHTML = `<div style="font-size:11.5px;color:var(--dim);line-height:1.5">${T("點擊我方棋子可移動、攻擊或發動戰法；與敵帥相鄰時可發動三國志8式「信心論道單挑」！", "Click your unit to march, strike, or cast Tactics. Move adjacent to Enemy Boss to Duel!")}</div>`;
+    box.innerHTML = `<div style="font-size:11.5px;color:var(--dim);line-height:1.5">${T("點擊我方部隊即可行軍、攻擊或施展恩賜戰法；靠近敵軍主帥時可發動「信心論道對決」！", "Click your unit to march, strike, or cast Tactics. Move adjacent to Enemy Leader to Debate & Duel!")}</div>`;
     return;
   }
 
@@ -1971,7 +1990,38 @@ async function runAiTurn() {
   document.getElementById("thinking").classList.add("hidden");
   buildBoard();
   updateAllPanels();
-  checkVictoryAfterAction();
+  if (!checkVictoryAfterAction() && st.turnNum === 3 && !st.choiceUsed) {
+    triggerTurnScriptureChoice(st);
+  }
+}
+
+function triggerTurnScriptureChoice(st) {
+  if (!st || st.over || st.choiceUsed || typeof COVENANT_CHOICE_EVENTS === "undefined") return;
+  const ev = COVENANT_CHOICE_EVENTS[st.battle.theater] || COVENANT_CHOICE_EVENTS.gospels;
+  st.choiceUsed = true;
+  BiblicalAudio.playMiracleChime();
+  const optsHtml = ev.options.map((o, idx) =>
+    `<button class="choice-opt-btn" data-cidx="${idx}">${T(o.label, o.enLabel)}</button>`
+  ).join("");
+  openModal(`
+    <h2>${ev.icon} ${T(`信心抉擇時刻 · ${ev.title}`, `Living Scripture Choice · ${ev.enTitle}`)}</h2>
+    <div style="color:#ffe180;font-size:12px;margin-bottom:6px">📖 ${T(ev.ref, ev.enRef)}</div>
+    <p style="line-height:1.75">${T(ev.story, ev.enStory)}</p>
+    <div>${optsHtml}</div>
+  `, []);
+  document.querySelectorAll(".choice-opt-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const opt = ev.options[+btn.dataset.cidx];
+      closeModal();
+      const msg = opt.apply(st);
+      BiblicalAudio.playMiracleChime();
+      showCutIn(`${ev.icon} ${T(ev.title, ev.enTitle)}`, msg, "assets/cover-art.jpg");
+      addLog(msg, "good");
+      buildBoard();
+      updateAllPanels();
+      if (st.selected) renderSelectedUnitCard(st.selected);
+    });
+  });
 }
 
 function checkVictoryAfterAction() {
@@ -2035,7 +2085,13 @@ function endGame(isWin, reason) {
     h.glory += gGain; h.stone += sGain; h.fruit += fGain;
     saveUserStats();
     updateTopRankPill();
-    resNote = `<div style="margin:6px 0;padding:6px 10px;border-radius:6px;background:rgba(130,100,255,0.16);border:1px solid #7f63bd;color:#ffe688;font-size:12px">🏛️ ${T("天國資源獲得", "Heaven Resources")}: ✨+${gGain} ${T("榮耀", "Glory")} · 💎+${sGain} ${T("寶石", "Gemstone")} · 🌿+${fGain} ${T("生命果", "Fruit")}</div>`;
+    resNote = `<div style="margin:6px 0;padding:8px 12px;border-radius:6px;background:rgba(130,100,255,0.16);border:1px solid #7f63bd;color:#ffe688;font-size:12px;line-height:1.55">
+      🏛️ ${T("天國聖城建設資源獲得", "Heaven Resources")}: ✨+${gGain} ${T("榮耀", "Glory")} · 💎+${sGain} ${T("寶石", "Gemstone")} · 🌿+${fGain} ${T("生命果", "Fruit")}`;
+    const nxtRelic = RELICS.find(r => userStats.wonIds.length < r.need);
+    if (nxtRelic) {
+      resNote += `<br>👑 ${T(`再完成 ${nxtRelic.need - userStats.wonIds.length} 卷戰役即可解鎖聖物【${nxtRelic.icon} ${nxtRelic.name}】！`, `${nxtRelic.need - userStats.wonIds.length} more win(s) to unlock ${nxtRelic.en}!`)}`;
+    }
+    resNote += `</div>`;
   }
 
   const nextBattle = BATTLES.find(x => x.id === b.id + 1);
@@ -2050,7 +2106,7 @@ function endGame(isWin, reason) {
       <small>—— ${T(b.ref, b.enRef)}</small>
     </div>
   `, [
-    { label: `📖 ${T("庇哩亞查經問答", "Berean Quiz")}`, cls: "ghost", onClick: () => { closeModal(); triggerBibleQuiz(true); } },
+    { label: `✨ ${T("庇哩亞尋寶問答", "Berean Treasure")}`, cls: "ghost", onClick: () => { closeModal(); triggerBibleQuiz(true); } },
     ...(isWin ? [{ label: `🏛️ ${T("天堂建造模式", "Heaven Builder")}`, cls: "ghost", onClick: () => { closeModal(); openHeavenBuilder(); } }] : []),
     { label: `↻ ${T("重戰本篇", "Replay")}`, cls: "ghost", onClick: () => { closeModal(); startBattle(b); } },
     ...(nextBattle ? [{ label: `➡️ ${T("下一篇", "Next")}: #${nextBattle.id}`, onClick: () => { closeModal(); openBriefing(nextBattle); } }] : []),
@@ -2172,7 +2228,7 @@ function triggerBibleQuiz(allowWhenOver = false) {
   ).join("");
 
   openModal(`
-    <h2>📖 ${T("庇哩亞雙語聖經問答", "Berean Bilingual Bible Quiz")} (+${reward} ✨)</h2>
+    <h2>✨ ${T("庇哩亞經卷尋寶", "Berean Scripture Discovery")} (+${reward} ✨)</h2>
     <p style="color:#ffe180;font-weight:700">${langMode === "en" ? qObj.qEn : (langMode === "zh" ? qObj.q : `${qObj.q}\n${qObj.qEn}`)}</p>
     <div id="quiz-opts-wrap">${optsHtml}</div>
     <div id="quiz-feedback" style="margin-top:10px;font-size:13px;line-height:1.6"></div>
@@ -2223,12 +2279,12 @@ function showHeroesModal() {
       <div class="ci-icon">${heroPortraitHtml(h.id)}</div>
       <div>
         <div class="ci-name">${T(h.name, h.enName)}</div>
-        <div class="ci-chess">LDR:${h.ldr} WAR:${h.war} INT:${h.int} FAI:${h.fai} CHA:${h.cha}</div>
+        <div class="ci-chess">統御:${h.ldr} 勇武:${h.war} 謀略:${h.int} 信心:${h.fai} 感召:${h.cha}</div>
         <div class="ci-desc"><b>${T(h.skillName, h.skillEn)}</b>: ${T(h.skillDesc, h.skillDescEn)}</div>
       </div>
     </div>
   `).join("");
-  openModal(`<h2>⚔️ ${T("38 位聖經英傑五維圖鑑", "38 Biblical Heroes & RTK8 Stats")}</h2><div class="codex-grid">${items}</div>`, [{ label: T("關閉", "Close"), onClick: closeModal }], true);
+  openModal(`<h2>⚔️ ${T("38 位聖經領袖與五維恩賜錄", "38 Biblical Leaders & Spiritual Attributes")}</h2><div class="codex-grid">${items}</div>`, [{ label: T("關閉", "Close"), onClick: closeModal }], true);
 }
 
 function showRelicsModal() {
@@ -2241,11 +2297,11 @@ function showRelicsModal() {
       <div>
         <div style="font-weight:800;color:var(--accent);font-size:13px">${T(r.name, r.en)} ${eq ? "✅" : ""}</div>
         <div style="font-size:11px;color:var(--text)">${T(r.bonusDesc, r.enBonus)}</div>
-        <div style="font-size:10px;color:var(--dim)">${unlocked ? T("已解鎖 · 軍議廳可裝備", "Unlocked") : T(`需通關 ${r.need} 篇解鎖`, `Unlock at ${r.need} Wins`)}</div>
+        <div style="font-size:10px;color:var(--dim)">${unlocked ? T("已解鎖 · 聖幕帷幄可裝備", "Unlocked · Equip in Briefing") : T(`需通關 ${r.need} 篇解鎖`, `Unlock at ${r.need} Wins`)}</div>
       </div>
     </div>`;
   }).join("");
-  openModal(`<h2>👑 ${T("聖物軍械庫 · 神的全副軍裝", "Biblical Relics & Armor of God")}</h2><div class="medals-grid">${items}</div>`, [{ label: T("關閉", "Close"), onClick: closeModal }], true);
+  openModal(`<h2>👑 ${T("神的全副軍裝與聖物典藏", "Armor of God & Sacred Relics")}</h2><div class="medals-grid">${items}</div>`, [{ label: T("關閉", "Close"), onClick: closeModal }], true);
 }
 
 function showHonorsModal() {
@@ -2295,12 +2351,12 @@ function showBookmarksModal() {
 
 function showHelpModal() {
   openModal(`
-    <h2>❔ ${T("三國志8式聖經戰棋 · 玩法指南", "Tactical & Educational Guide")}</h2>
-    <h3>1. ⚔️ 兵種相剋、行軍與連攜夾擊 (RTK8 Combat)</h3>
-    <p>${T("・每個棋子擁有 HP、ATK、DEF、MOV、RNG、士氣與等級(Lv.1-5)。\n・當另一名友軍已站在敵人相鄰格時發動攻擊，會自動觸發「⚡ 連攜夾擊 COMBO」(+25% 傷害與閃電特效)！\n・近戰攻擊敵人後若敵人存活且在射程內會觸發反擊，善用遠程「機弦/詩班/祭壇」與「神聖護盾🛡️」無傷消耗敵軍！", "• Every unit has HP, ATK, DEF, MOV, RNG, Morale & Level (1-5).\n• Attacking an enemy adjacent to another ally triggers a ⚡ Pincer COMBO (+25% DMG)!\n• Beware melee counterattacks—use ranged Slingers/Choirs and Divine Shields wisely.")}</p>
-    <h3>2. 👑 信心論道單挑與主動戰法</h3>
-    <p>${T("・將我方領袖移動至敵方主帥身旁，即可點擊「⚔️ 論道單挑」進行三回合心理與經文對決！\n・點擊右上「🌐 中英對照」可隨時切換繁中 / English / 雙語對照學習聖經金句與神學詞彙。", "• Move your Hero next to the Enemy Boss to trigger a 3-round Hero Duel!\n• Toggle 🌐 Bilingual / 中文 / English anytime to study Scripture parallels.")}</p>
-  `, [{ label: T("領受教導", "Got It"), onClick: closeModal }]);
+    <h2>❔ ${T("聖約經緯 · 冒險與戰略指南", "Covenant Chronicles · Adventure Guide")}</h2>
+    <h3>1. ⚔️ 兵團相生、地形地勢與同心連攜</h3>
+    <p>${T("・每支部隊皆具生命(HP)、戰力(ATK)、守備(DEF)、機動(MOV)、射程(RNG)與屬靈士氣；士氣達 100 時會觸發「聖靈熱忱」(+18% 攻防)！\n・只要有另一名友軍站在敵人相鄰處並肩夾擊，即自動觸發「⚡ 同心夾擊」(+25% 傷害與聖光閃電)！\n・善用遠程「機弦/詩班/香壇」與神聖護盾 🛡️ 先發制人，避免遭敵方近身還擊。", "• Every unit carries HP, ATK, DEF, MOV, RNG & Morale; reaching 100 Morale awakens Holy Zeal (+18% ATK/DEF)!\n• Strike enemies adjacent to another ally to unleash ⚡ Pincer Combo (+25% DMG)!\n• Use ranged Slingers/Choirs and Divine Shields 🛡️ wisely to avoid counter-strikes.")}</p>
+    <h3>2. 👑 信心論道、戰地抉擇與新耶路撒冷建設</h3>
+    <p>${T("・第 3 回合將觸發「戰地信心抉擇事件」，走進真實聖經人物的十字路口改寫戰局；將我方領袖移近敵帥還能展開三回合「信心論道對決」！\n・每場得勝皆可贏取✨榮耀、💎寶石與🌿生命果，前往「🏛️ 天堂建造」親手營造啟示錄新耶路撒冷聖城，永久加持全軍！\n・點擊右上「🌐 中英對照」即可邊玩邊學道地雙語聖經金句。", "• Turn 3 triggers a Living Scripture Choice from real Biblical history, and adjacent leaders can enter a 3-round Faith Debate Duel!\n• Every victory grants Heaven Resources to build the New Jerusalem Sanctuary for permanent army blessings!\n• Toggle 🌐 Bilingual anytime to enjoy English & Chinese Scripture naturally.")}</p>
+  `, [{ label: T("揚帆啟程！", "Begin Journey!"), onClick: closeModal }]);
 }
 
 /* ============ 15. 事件綁定與初始化 ============ */

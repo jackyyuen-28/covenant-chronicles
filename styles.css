@@ -1,4 +1,4 @@
-/* ============ 聖約經緯：真正三國志8油畫美學 × 古銅漆木聖所風格 ============ */
+/* ============ 聖約經緯：油畫古典史詩美學 × 聖所古銅漆木風格 ============ */
 * { margin: 0; padding: 0; box-sizing: border-box; }
 :root {
   --bg: #0c0906; --bg2: #16100a; --panel: #21170e; --panel2: #181009;
@@ -180,7 +180,7 @@ body.lang-en .t-zh-only { display: none !important; }
 .bl-meta { font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bl-stars { font-size: 10px; color: var(--accent); flex-shrink: 0; }
 
-/* ---------- 畫面二：軍議廳與導讀 ---------- */
+/* ---------- 畫面二：聖幕帷幄與經卷序幕 ---------- */
 #brief-header {
   padding: 10px 24px; border-bottom: 1px solid var(--line);
   display: flex; justify-content: space-between; align-items: center; background: var(--bg2);
@@ -207,7 +207,7 @@ body.lang-en .t-zh-only { display: none !important; }
 .scripture-quote-banner .en-verse { display: block; color: #cbe2f5; font-style: italic; margin-top: 4px; font-size: 13px; }
 .scripture-quote-banner small { display: block; color: var(--accent); font-weight: 700; margin-top: 5px; text-align: right; }
 
-/* RTK8 武將五維屬性條 */
+/* 五維恩賜屬性條 */
 .rtk-hero-box { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
 .hero-portrait-frame {
   width: 96px; height: 96px; border-radius: 10px; border: 2px solid var(--accent);
@@ -244,7 +244,7 @@ body.lang-en .t-zh-only { display: none !important; }
 .mini-unit.ai { background: var(--aic); color: #ffd2d2; border: 1px solid #e87b7b; }
 .mini-unit svg { width: 12px; height: 12px; }
 
-/* ---------- 畫面三：戰棋沙盤對弈 ---------- */
+/* ---------- 畫面三：戰場沙盤對弈 ---------- */
 #game-top {
   display: flex; align-items: center; gap: 10px; padding: 7px 16px;
   border-bottom: 2px solid var(--line); background: var(--bg2); min-height: 48px; flex-wrap: wrap;
@@ -345,7 +345,7 @@ body.lang-en .t-zh-only { display: none !important; }
 .cell.hint-from { box-shadow: inset 0 0 0 3px #e5be66, 0 0 14px #e5be66 !important; }
 .cell.hint-to   { box-shadow: inset 0 0 0 3px #52c471, 0 0 16px #52c471 !important; }
 
-/* RTK8 風格戰棋棋子 (AI 油畫肖像/兵種徽章 + 漆木金邊 + 血條) */
+/* 聖約兵團油畫肖像徽章棋子 */
 .piece {
   position: absolute; inset: 5%; border-radius: 10px; z-index: 4;
   display: flex; align-items: center; justify-content: center;
@@ -665,3 +665,17 @@ body.theme-bible-newjerusalem { --bg:#060412; --bg2:#0c0821; --panel:#140e2e; --
 .heaven-bp-card .bp-title { font-weight: 800; font-size: 13px; color: #ffe688; }
 .heaven-bp-card .bp-cost { font-size: 11px; color: #8ee5ff; margin: 2px 0; }
 .heaven-bp-card .bp-desc { font-size: 11px; color: #d5cae8; line-height: 1.4; }
+
+/* 故事序幕卡與戰地信心抉擇選項 */
+.brief-story-hook {
+  background: linear-gradient(135deg, rgba(28, 22, 12, 0.92), rgba(16, 12, 7, 0.95));
+  border-left: 4px solid var(--accent); border-radius: 6px; padding: 10px 14px;
+  margin-bottom: 12px; font-size: 13px; line-height: 1.65; color: #f6efe0;
+}
+.choice-opt-btn {
+  display: block; width: 100%; text-align: left; padding: 12px 14px; margin: 8px 0;
+  background: linear-gradient(135deg, rgba(35, 26, 14, 0.95), rgba(22, 16, 9, 0.98));
+  border: 1.5px solid #8a6a38; border-radius: 8px; color: #ffefba;
+  font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: all .15s;
+}
+.choice-opt-btn:hover { border-color: #ffe688; background: rgba(234, 184, 84, 0.22); transform: translateY(-1px); }
