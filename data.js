@@ -250,7 +250,7 @@ const PIECE_DEFS = {
 const BIBLICAL_HEROES = {
   yahweh: {
     id: "yahweh", name: "耶和華（神的靈）", enName: "Spirit of the Lord", title: "創造天地的自有永有者", enTitle: "Creator Almighty",
-    ldr: 100, war: 95, int: 100, fai: 100, cha: 100,
+    ldr: 100, war: 95, int: 100, fai: 100, cha: 100, portraitImg: "assets/portrait-yahweh.jpg",
     ref: "創世記 1:2-3", enRef: "Genesis 1:2-3",
     quote: "神說：「要有光」，就有了光。", enQuote: "And God said, 'Let there be light,' and there was light.",
     duelCry: "「我從起初指明末後的事，我的籌算必立定！」", duelCryEn: "\"I declare the end from the beginning; My purpose shall stand!\"",
@@ -260,7 +260,7 @@ const BIBLICAL_HEROES = {
   },
   adam: {
     id: "adam", name: "亞當與夏娃", enName: "Adam & Eve", title: "伊甸園修理看守者", enTitle: "Keepers of Eden",
-    ldr: 76, war: 70, int: 78, fai: 82, cha: 84,
+    ldr: 76, war: 70, int: 78, fai: 82, cha: 84, portraitImg: "assets/portrait-adam.jpg",
     ref: "創世記 2:15", enRef: "Genesis 2:15",
     quote: "耶和華神將那人安置在伊甸園，使他修理，看守。", enQuote: "The LORD God took the man and put him in the Garden of Eden to work it and take care of it.",
     duelCry: "「女人的後裔要傷蛇的頭！」", duelCryEn: "\"The seed of the woman shall crush the serpent's head!\"",
@@ -269,7 +269,7 @@ const BIBLICAL_HEROES = {
   },
   noah: {
     id: "noah", name: "挪亞", enName: "Noah", title: "與神同行的義人", enTitle: "Builder of the Ark",
-    ldr: 88, war: 72, int: 85, fai: 96, cha: 86,
+    ldr: 88, war: 72, int: 85, fai: 96, cha: 86, portraitImg: "assets/portrait-noah.jpg",
     ref: "創世記 6:22", enRef: "Genesis 6:22",
     quote: "挪亞就這樣行。凡神所吩咐他的，他都照樣行了。", enQuote: "Noah did everything just as God commanded him.",
     duelCry: "「虹在雲彩中，作神與地立約的記號！」", duelCryEn: "\"The rainbow in the clouds seals the everlasting covenant!\"",
@@ -278,7 +278,7 @@ const BIBLICAL_HEROES = {
   },
   abraham: {
     id: "abraham", name: "亞伯拉罕", enName: "Abraham", title: "信心之父", enTitle: "Father of Faith",
-    ldr: 91, war: 82, int: 86, fai: 99, cha: 93,
+    ldr: 91, war: 82, int: 86, fai: 99, cha: 93, portraitImg: "assets/portrait-abraham.jpg",
     ref: "創世記 15:6", enRef: "Genesis 15:6",
     quote: "亞伯蘭信耶和華，耶和華就以此為他的義。", enQuote: "Abram believed the LORD, and He credited it to him as righteousness.",
     duelCry: "「在耶和華的山上必有預備！」", duelCryEn: "\"On the mountain of the LORD it will be provided!\"",
@@ -287,7 +287,7 @@ const BIBLICAL_HEROES = {
   },
   jacob: {
     id: "jacob", name: "雅各／以色列", enName: "Jacob / Israel", title: "與神與人較力得勝者", enTitle: "Prince of Israel",
-    ldr: 85, war: 80, int: 88, fai: 90, cha: 84,
+    ldr: 85, war: 80, int: 88, fai: 90, cha: 84, portraitImg: "assets/portrait-jacob.jpg",
     ref: "創世記 28:17", enRef: "Genesis 28:17",
     quote: "這不是別的，乃是神的殿，也是天的門！", enQuote: "How awesome is this place! This is none other than the house of God; this is the gate of heaven.",
     duelCry: "「你不給我祝福，我就不容你去！」", duelCryEn: "\"I will not let you go unless you bless me!\"",
@@ -296,7 +296,7 @@ const BIBLICAL_HEROES = {
   },
   joseph: {
     id: "joseph", name: "約瑟", enName: "Joseph", title: "埃及解夢賢相", enTitle: "Governor of Egypt",
-    ldr: 92, war: 74, int: 96, fai: 95, cha: 94,
+    ldr: 92, war: 74, int: 96, fai: 95, cha: 94, portraitImg: "assets/portrait-joseph.jpg",
     ref: "創世記 50:20", enRef: "Genesis 50:20",
     quote: "神的意思原是好的，要保全許多人的性命。", enQuote: "You intended to harm me, but God intended it for good to accomplish the saving of many lives.",
     duelCry: "「豈能沒有神，我這解夢豈不都在乎神嗎？」", duelCryEn: "\"Do not interpretations belong to God?\"",
@@ -323,7 +323,7 @@ const BIBLICAL_HEROES = {
   },
   caleb: {
     id: "caleb", name: "迦勒", enName: "Caleb", title: "專一跟從神的老將", enTitle: "Conqueror of Hebron",
-    ldr: 88, war: 91, int: 80, fai: 96, cha: 87,
+    ldr: 88, war: 91, int: 80, fai: 96, cha: 87, portraitImg: "assets/portrait-caleb.jpg",
     ref: "約書亞記 14:12", enRef: "Joshua 14:12",
     quote: "求你將耶和華那日應許我的這山地給我！", enQuote: "Now give me this hill country that the LORD promised me that day!",
     duelCry: "「我們足能得勝，亞衲族算不得什麼！」", duelCryEn: "\"We can certainly do it! The giants are bread for us!\"",
@@ -332,7 +332,7 @@ const BIBLICAL_HEROES = {
   },
   deborah: {
     id: "deborah", name: "底波拉與巴拉", enName: "Deborah & Barak", title: "棕樹下女先知與士師", enTitle: "Prophetess & Judge",
-    ldr: 93, war: 85, int: 92, fai: 94, cha: 95,
+    ldr: 93, war: 85, int: 92, fai: 94, cha: 95, portraitImg: "assets/portrait-deborah.jpg",
     ref: "士師記 5:20", enRef: "Judges 5:20",
     quote: "星宿從天上爭戰，基順古河把敵人沖沒！", enQuote: "From the heavens the stars fought; the river Kishon swept them away!",
     duelCry: "「耶和華豈不在你前頭行嗎？」", duelCryEn: "\"Has not the LORD gone ahead of you?\"",
@@ -467,7 +467,7 @@ const BIBLICAL_HEROES = {
   },
   ezekiel: {
     id: "ezekiel", name: "以西結", enName: "Prophet Ezekiel", title: "見枯骨復生異象的先知", enTitle: "Prophet of Dry Bones",
-    ldr: 86, war: 78, int: 94, fai: 96, cha: 87,
+    ldr: 86, war: 78, int: 94, fai: 96, cha: 87, portraitImg: "assets/portrait-ezekiel.jpg",
     ref: "以西結書 37:10", enRef: "Ezekiel 37:10",
     quote: "氣息就進入骸骨，骸骨便活了，並且站起來，成為極大的軍隊！", enQuote: "Breath entered them; they came to life and stood up on their feet—a vast army.",
     duelCry: "「枯骨啊，要聽耶和華的話！」", duelCryEn: "\"Dry bones, hear the word of the LORD!\"",
@@ -485,7 +485,7 @@ const BIBLICAL_HEROES = {
   },
   jonah: {
     id: "jonah", name: "約拿", enName: "Prophet Jonah", title: "魚腹悔改宣教先知", enTitle: "Messenger to Nineveh",
-    ldr: 76, war: 70, int: 83, fai: 84, cha: 82,
+    ldr: 76, war: 70, int: 83, fai: 84, cha: 82, portraitImg: "assets/portrait-jonah.jpg",
     ref: "約拿書 2:9", enRef: "Jonah 2:9",
     quote: "救恩出於耶和華！", enQuote: "Salvation comes from the LORD!",
     duelCry: "「我在患難中求告耶和華，祂就應允我！」", duelCryEn: "\"In my distress I called to the LORD, and He answered me!\"",
@@ -494,7 +494,7 @@ const BIBLICAL_HEROES = {
   },
   ezra: {
     id: "ezra", name: "文士以斯拉", enName: "Ezra the Scribe", title: "考究遵行律法的祭司", enTitle: "Scribe of the Law",
-    ldr: 85, war: 66, int: 97, fai: 96, cha: 91,
+    ldr: 85, war: 66, int: 97, fai: 96, cha: 91, portraitImg: "assets/portrait-ezra.jpg",
     ref: "以斯拉記 7:10", enRef: "Ezra 7:10",
     quote: "以斯拉定志考究遵行耶和華的律法。", enQuote: "Ezra had devoted himself to the study and observance of the Law of the LORD.",
     duelCry: "「因靠耶和華而得的喜樂是你們的力量！」", duelCryEn: "\"The joy of the LORD is your strength!\"",
@@ -512,7 +512,7 @@ const BIBLICAL_HEROES = {
   },
   nehemiah: {
     id: "nehemiah", name: "尼希米", enName: "Nehemiah", title: "五十二日重修城垣省長", enTitle: "Rebuilder of Jerusalem",
-    ldr: 94, war: 84, int: 90, fai: 95, cha: 91,
+    ldr: 94, war: 84, int: 90, fai: 95, cha: 91, portraitImg: "assets/portrait-nehemiah.jpg",
     ref: "尼希米記 2:20", enRef: "Nehemiah 2:20",
     quote: "天上的神必使我們亨通。我們作祂僕人的，要起來建造！", enQuote: "The God of heaven will give us success. We His servants will start rebuilding.",
     duelCry: "「不要怕他們！當記念主是大而可畏的！」", duelCryEn: "\"Do not be afraid of them. Remember the Lord, who is great and awesome!\"",
@@ -919,6 +919,126 @@ const BIBLE_QUIZ_BANK = [
     ans: 1,
     exp: "《詩篇》23:2：「祂使我躺臥在青草地上，領我在可安歇的水邊。」",
     expEn: "Ps 23:2: He makes me lie down in green pastures, He leads me beside quiet waters."
+  },
+  {
+    era: "pentateuch",
+    q: "《創世記》14 章，亞伯蘭率領家中精練壯丁夜襲四王聯軍救出羅得後，哪一位撒冷王帶著餅和酒出來祝福他？",
+    qEn: "In Genesis 14, which King of Salem brought out bread and wine to bless Abram after rescuing Lot?",
+    opts: ["A. 麥基洗德 Melchizedek", "B. 亞比米勒 Abimelech", "C. 巴拉 Balak", "D. 葉忒羅 Jethro"],
+    optsEn: ["A. Melchizedek", "B. Abimelech", "C. Balak", "D. Jethro"],
+    ans: 0,
+    exp: "《創世記》14:18：「又有撒冷王麥基洗德帶著餅和酒出來迎接；他是至高神的祭司。」",
+    expEn: "Gen 14:18: Melchizedek king of Salem brought out bread and wine; he was priest of God Most High."
+  },
+  {
+    era: "pentateuch",
+    q: "《出埃及記》15:27 記載，以色列人離開瑪拉苦水後到了「以琳」，那裡有十二股水泉和七十棵什麼樹？",
+    qEn: "In Exodus 15:27, after bitter Marah, Israel camped at Elim with twelve springs and seventy of which tree?",
+    opts: ["A. 香柏樹 Cedars", "B. 棕樹 Palm trees", "C. 無花果樹 Fig trees", "D. 皂莢木 Acacia"],
+    optsEn: ["A. Cedars", "B. Palm trees", "C. Fig trees", "D. Acacia"],
+    ans: 1,
+    exp: "《出埃及記》15:27：「他們到了以琳，在那裡有十二股水泉，七十棵棕樹；他們就在那裡的水邊安營。」",
+    expEn: "Exod 15:27: At Elim there were twelve springs and seventy palm trees."
+  },
+  {
+    era: "joshua",
+    q: "《士師記》4–5 章中，女先知底波拉與巴拉迎戰鐵車九百輛的西西拉大軍時，神藉著哪一條河的暴漲沖沒了敵軍？",
+    qEn: "In Judges 4–5, which river surged to sweep away Sisera's 900 iron chariots in Deborah's victory?",
+    opts: ["A. 雅博河 Jabbok", "B. 基順河 Kishon", "C. 尼羅河 Nile", "D. 伯拉大河 Euphrates"],
+    optsEn: ["A. Jabbok", "B. Kishon", "C. Nile", "D. Euphrates"],
+    ans: 1,
+    exp: "《士師記》5:21：「基順古河把敵人沖沒；我的靈啊，應當努力前行！」",
+    expEn: "Judg 5:21: The river Kishon swept them away, the age-old river!"
+  },
+  {
+    era: "joshua",
+    q: "《約書亞記》14:12 中，哪一位八十五歲仍壯志未減的老將說「求你將耶和華那日應許我的這山地（希伯崙）給我」？",
+    qEn: "In Joshua 14:12, which 85-year-old veteran boldly asked, 'Give me this hill country that the LORD promised me'?",
+    opts: ["A. 迦勒 Caleb", "B. 基甸 Gideon", "C. 俄陀聶 Othniel", "D. 參孫 Samson"],
+    optsEn: ["A. Caleb", "B. Gideon", "C. Othniel", "D. Samson"],
+    ans: 0,
+    exp: "《約書亞記》14:12,14：迦勒因專一跟從耶和華，年屆八十五依然剛強攻取希伯崙！",
+    expEn: "Josh 14:12-14: Caleb wholeheartedly followed the LORD and claimed Hebron at age 85."
+  },
+  {
+    era: "kingdom",
+    q: "《撒母耳記上》18:4，哪一位王子脫下自己的外袍、戰衣、刀、弓和腰帶，全數贈與大衛，與他結為生死同工之約？",
+    qEn: "In 1 Samuel 18:4, which prince gave David his robe, tunic, sword, bow, and belt in a covenant of brotherhood?",
+    opts: ["A. 押沙龍 Absalom", "B. 約拿單 Jonathan", "C. 亞比篩 Abishai", "D. 約押 Joab"],
+    optsEn: ["A. Absalom", "B. Jonathan", "C. Abishai", "D. Joab"],
+    ans: 1,
+    exp: "《撒母耳記上》18:3-4：約拿單愛大衛如同愛自己的性命，是聖經最動人的同工情誼典範。",
+    expEn: "1 Sam 18:3-4: Jonathan made a covenant with David because he loved him as himself."
+  },
+  {
+    era: "kingdom",
+    q: "《列王紀上》3:9，年輕的所羅門王在基遍夢中蒙神問「你願我賜你什麼」，他沒有求壽求富，而是求什麼？",
+    qEn: "In 1 Kings 3:9, what did young King Solomon ask God for instead of long life or riches?",
+    opts: ["A. 精銳鐵車隊", "B. 智慧與能辨別是非的心", "C. 擴張十倍疆土", "D. 金銀寶石"],
+    optsEn: ["A. Elite chariots", "B. A discerning heart to govern wisely", "C. Tenfold territory", "D. Gold and jewels"],
+    ans: 1,
+    exp: "《列王紀上》3:9：「求你賜我智慧，可以判斷你的民，能辨別是非。」",
+    expEn: "1 Kgs 3:9: Give your servant a discerning heart to govern your people and distinguish right from wrong."
+  },
+  {
+    era: "prophets",
+    q: "《尼希米記》4:17 記載，面對外敵威嚇時，猶大百姓重修耶路撒冷城牆採取了什麼驚人姿勢？",
+    qEn: "In Nehemiah 4:17, how did the builders of Jerusalem work while enemies threatened to attack?",
+    opts: ["A. 停工半年等待援軍", "B. 一手做工，一手拿兵器", "C. 棄城遷往巴比倫", "D. 夜間點火假裝人多"],
+    optsEn: ["A. Paused for six months", "B. Worked with one hand and held a weapon in the other", "C. Abandoned the walls", "D. Lit decoy fires"],
+    ans: 1,
+    exp: "《尼希米記》4:17：「修造城牆的……都一手做工，一手拿兵器。」僅用五十二日便修畢城牆！",
+    expEn: "Neh 4:17: Those who carried materials did their work with one hand and held a weapon in the other."
+  },
+  {
+    era: "prophets",
+    q: "《以斯帖記》4:14，末底改激勵以斯帖王后為本族向王請命時，說了哪一句千古名言？",
+    qEn: "In Esther 4:14, what famous words did Mordecai send to encourage Queen Esther?",
+    opts: ["A. 焉知妳得了王后的位分，不是為現今的機會嗎？", "B. 忍一時風平浪靜", "C. 趁夜離開書珊城", "D. 先徵召民兵再進宮"],
+    optsEn: ["A. Who knows but that you came to royal position for such a time as this?", "B. Wait silently for peace", "C. Flee Susa by night", "D. Raise an army first"],
+    ans: 0,
+    exp: "《以斯帖記》4:14：以斯帖禁食三日勇敢見王，扭轉了全族的存亡命運。",
+    expEn: "Esth 4:14: Esther fasted three days and stepped forward in courage 'for such a time as this'."
+  },
+  {
+    era: "gospels",
+    q: "《路加福音》5:4，西門彼得整夜打魚一無所獲，耶穌卻對他說了一句什麼話，使漁網險些裂開？",
+    qEn: "In Luke 5:4, after Peter fished all night and caught nothing, what did Jesus tell him to do?",
+    opts: ["A. 明天清晨再來", "B. 把船開到水深之處，下網打魚", "C. 換一張新麻網", "D. 改去約旦河口"],
+    optsEn: ["A. Return tomorrow morning", "B. Put out into deep water and let down the nets", "C. Buy a newer net", "D. Sail to the Jordan"],
+    ans: 1,
+    exp: "《路加福音》5:4-5：彼得回應「但依從你的話，我就下網」，經歷滿載兩船的豐收並蒙召作得人漁夫。",
+    expEn: "Luke 5:4-5: 'Because you say so, I will let down the nets'—leading to a miraculous catch!"
+  },
+  {
+    era: "gospels",
+    q: "《路加福音》24:13-32，復活的主與兩位門徒同行在哪一條路上講解聖經，直到擘餅時他們眼睛才明亮認出主？",
+    qEn: "In Luke 24:13-32, on the road to which village did the risen Jesus walk with two disciples and open Scripture?",
+    opts: ["A. 以馬忤斯 Emmaus", "B. 拿撒勒 Nazareth", "C. 伯賽大 Bethsaida", "D. 迦百農 Capernaum"],
+    optsEn: ["A. Emmaus", "B. Nazareth", "C. Bethsaida", "D. Capernaum"],
+    ans: 0,
+    exp: "《路加福音》24:32：門徒彼此說：「在路上，他和我們說話，給我們講解聖經的時候，我們的心豈不是火熱的嗎？」",
+    expEn: "Luke 24:32: 'Were not our hearts burning within us while He talked with us on the road?'"
+  },
+  {
+    era: "acts",
+    q: "《使徒行傳》16:25，保羅和西拉在腓立比內監被上了木狗，半夜他們做了什麼事，忽然地大震動、監門全開？",
+    qEn: "In Acts 16:25, what were Paul and Silas doing at midnight in the Philippian prison right before the earthquake?",
+    opts: ["A. 挖掘地道", "B. 禱告唱詩讚美神", "C. 靜默沉睡", "D. 寫信給羅馬巡撫"],
+    optsEn: ["A. Digging a tunnel", "B. Praying and singing hymns to God", "C. Sleeping silently", "D. Writing to the governor"],
+    ans: 1,
+    exp: "《使徒行傳》16:25-26：他們在最黑暗的時刻唱詩讚美，不僅鎖鏈鬆落，更帶領禁卒全家信主！",
+    expEn: "Acts 16:25-26: Paul and Silas prayed and sang hymns at midnight, and the jailer's household believed."
+  },
+  {
+    era: "acts",
+    q: "《使徒行傳》17:11 稱讚哪一座城的人比帖撒羅尼迦人更賢明，甘心領受這道、天天考查聖經？",
+    qEn: "In Acts 17:11, people of which city were praised as noble-minded for examining the Scriptures every day?",
+    opts: ["A. 庇哩亞 Berea", "B. 哥林多 Corinth", "C. 以弗所 Ephesus", "D. 雅典 Athens"],
+    optsEn: ["A. Berea", "B. Corinth", "C. Ephesus", "D. Athens"],
+    ans: 0,
+    exp: "《使徒行傳》17:11：這正是遊戲中「庇哩亞尋寶」的典故——主動思辨、樂於求真！",
+    expEn: "Acts 17:11: The Bereans received the message eagerly and examined Scripture daily."
   }
 ];
 
@@ -1240,4 +1360,85 @@ const COVENANT_CHOICE_EVENTS = {
     ]
   }
 };
+
+/* ============ 11. 開局「聖靈恩賜三選一」流派祝福 (Blessing Drafts) ============ */
+const BLESSING_DRAFTS = [
+  { id: "b_ladder", icon: "🪜", name: "雅各的天梯", en: "Jacob's Ladder", ref: "創 28:12", desc: "全軍本局移動力 +1，搶佔祭壇與高地快人一步！", enDesc: "+1 MOV to all player units this battle.", apply(st) { st.blessingMod.mov += 1; } },
+  { id: "b_stones", icon: "🪨", name: "以拉谷五石", en: "Five Smooth Stones", ref: "撒上 17:40", desc: "全軍本局攻擊 +7，遠程與反制威力大增！", enDesc: "+7 ATK to all player units this battle.", apply(st) { for (const u of piecesOf(st, "player")) u.atk += 7; } },
+  { id: "b_elim",   icon: "🌴", name: "以琳十二水泉", en: "Springs of Elim", ref: "出 15:27", desc: "每回合自動為全軍多回復 +10 HP！", enDesc: "+10 extra HP regeneration per turn for all allies.", apply(st) { st.blessingMod.regen += 10; } },
+  { id: "b_wall",   icon: "🧱", name: "尼希米堅垣", en: "Walls of Nehemiah", ref: "尼 4:17", desc: "全軍防禦 +6 且全體前鋒立即披戴神聖護盾 🛡️！", enDesc: "+6 DEF & immediate Divine Shield for all allies.", apply(st) { for (const u of piecesOf(st, "player")) { u.def += 6; u.entrenched = true; } } },
+  { id: "b_choir",  icon: "🎵", name: "約沙法讚美軍", en: "Jehoshaphat's Choir", ref: "代下 20:21", desc: "全軍起始士氣升至 100（開局即觸發聖靈熱忱 +18% 攻防）！", enDesc: "All allies start at 100 Morale (Holy Zeal active!).", apply(st) { for (const u of piecesOf(st, "player")) u.morale = 100; } },
+  { id: "b_manna",  icon: "🍞", name: "清晨雙倍嗎哪", en: "Double Portion Manna", ref: "出 16:22", desc: "立即獲得 +3 信心，開局即可發動強大神蹟！", enDesc: "Gain +3 Faith immediately for early Miracles.", apply(st) { st.faith = Math.min(10, st.faith + 3); } },
+  { id: "b_eagle",  icon: "🦅", name: "如鷹展翅上騰", en: "Wings of Eagles", ref: "賽 40:31", desc: "我方主帥生命上限 +50、攻擊 +10，親征無畏！", enDesc: "Your Leader gains +50 Max HP & +10 ATK.", apply(st) { const k = findKing(st, "player"); if (k) { k.maxHp += 50; k.hp += 50; k.atk += 10; } } },
+  { id: "b_pincer", icon: "⚡", name: "二人同心連攜", en: "Two Are Better Than One", ref: "傳 4:9", desc: "本局「同心夾擊」額外增傷 +25%！", enDesc: "+25% extra Pincer Combo damage this battle.", apply(st) { st.blessingMod.combo += 0.25; } },
+  { id: "b_berea",  icon: "✨", name: "庇哩亞恩典豐收", en: "Berean Harvest", ref: "徒 17:11", desc: "本局勝利額外獲得 +15 天國榮耀 ✨，全軍經驗獲取翻倍！", enDesc: "+15 Bonus Heaven Glory on victory & double EXP.", apply(st) { st.blessingMod.gloryBonus += 15; st.blessingMod.expMult = 2; } }
+];
+
+/* ============ 12. 雲彩同行牽絆系統 (Covenant Fellowship Bonds) ============ */
+const FELLOWSHIP_BONDS = [
+  {
+    id: "bond_moses_joshua", pair: "摩西 × 約書亞", enPair: "Moses & Joshua", icons: "🌊⚔️",
+    heroes: ["moses", "joshua"], needWins: 1,
+    buffZh: "永久加成：全軍起始信心 +1", buffEn: "Permanent: +1 Starting Faith",
+    apply: { faithStart: 1 },
+    dialogueZh: "約書亞：「老師，百姓在山下喧嘩，我這年輕人真能接下約旦河的重擔嗎？」\n摩西微笑按手在他肩上：「不是你接下重擔，是那位曾分開紅海的主親自走在前面——你只管剛強壯膽！」",
+    dialogueEn: "Joshua: 'Master, can I truly carry Israel across the Jordan?'\nMoses smiles warmly: 'You do not carry them alone—the One who parted the Red Sea goes ahead of you. Be strong and courageous!'"
+  },
+  {
+    id: "bond_david_jonathan", pair: "大衛 × 約拿單", enPair: "David & Jonathan", icons: "🪨🏹",
+    heroes: ["david", "jonathan"], needWins: 2,
+    buffZh: "永久加成：同心夾擊傷害 +6%", buffEn: "Permanent: +6% Pincer Combo DMG",
+    apply: { comboPct: 0.06 },
+    dialogueZh: "約拿單解下王子的外袍與良弓遞給大衛：「別推辭了，牧羊弟兄！你我既在神前立約，王位算什麼？這把弓比宮廷榮華更配得上真誠的友誼。」\n大衛緊握弓身：「無論未來風雨多大，我必永遠記念你的恩情！」",
+    dialogueEn: "Jonathan hands David his royal robe and bow: 'Take it, shepherd brother! A covenant before God outshines any throne.'\nDavid clasps his hand: 'Through every storm ahead, I will never forget your faithfulness!'"
+  },
+  {
+    id: "bond_elijah_elisha", pair: "以利亞 × 以利沙", enPair: "Elijah & Elisha", icons: "🔥🐎",
+    heroes: ["elijah", "elisha"], needWins: 3,
+    buffZh: "永久加成：全軍攻擊 +4%", buffEn: "Permanent: +4% ATK to all units",
+    apply: { atkPct: 0.04 },
+    dialogueZh: "以利亞回頭看著緊跟不捨的門徒：「耶和華差我往約旦河去，你留在這裡歇息吧。」\n以利沙堅定搖頭：「我指著永生的耶和華起誓，我必不離開你！而且——若容我求一件事，願感動你的靈加倍感動我！」",
+    dialogueEn: "Elijah looks back: 'Stay here and rest, Elisha.'\nElisha shakes his head firmly: 'As surely as the LORD lives, I will not leave you—and let me inherit a double portion of your spirit!'"
+  },
+  {
+    id: "bond_ruth_naomi", pair: "路得 × 拿俄米", enPair: "Ruth & Naomi", icons: "🌾💛",
+    heroes: ["ruth", "abraham"], needWins: 4,
+    buffZh: "永久加成：戰法與聖言卡治療量 +10%", buffEn: "Permanent: +10% Healing potency",
+    apply: { healPct: 0.10 },
+    dialogueZh: "拿俄米含淚勸道：「孩子，回摩押娘家去吧，跟著我這苦命婆婆前途渺茫。」\n路得輕輕挽起她的手：「不要催我回去！妳往哪裡去，我也往哪裡去；妳的神就是我的神。」",
+    dialogueEn: "Naomi weeps: 'Go back home to Moab, daughter; my road is bitter.'\nRuth holds her hand gently: 'Do not urge me to leave you. Where you go I will go, and your God will be my God.'"
+  },
+  {
+    id: "bond_deborah_barak", pair: "底波拉 × 巴拉", enPair: "Deborah & Barak", icons: "🌴🌟",
+    heroes: ["deborah", "caleb"], needWins: 5,
+    buffZh: "永久加成：全軍防禦 +4%", buffEn: "Permanent: +4% DEF to all units",
+    apply: { defPct: 0.04 },
+    dialogueZh: "巴拉望著九百輛鐵車皺眉：「若妳同我去，我就去；若妳不同我去，我就不去！」\n底波拉朗聲一笑，起身披上外袍：「我必與你同去！今天耶和華要把基順河的星宿都調來助陣！」",
+    dialogueEn: "Barak hesitates before 900 iron chariots: 'If you go with me, I will go!'\nDeborah rises with a bright smile: 'I will surely go with you—today even the stars from heaven will fight beside us!'"
+  },
+  {
+    id: "bond_peter_john", pair: "彼得 × 約翰", enPair: "Peter & John", icons: "⛵🕊️",
+    heroes: ["peter", "john"], needWins: 7,
+    buffZh: "永久加成：全軍每回合額外回血 +3 HP", buffEn: "Permanent: +3 HP regen per turn",
+    apply: { regen: 3 },
+    dialogueZh: "美門口前，瘸腿的乞丐仰頭望著兩位使徒。\n約翰輕聲道：「彼得，我們袋裡連一枚銀幣也沒有呢。」\n彼得眼睛一亮，伸出結實的漁夫大手：「金銀我都沒有，只把我所有的給你——奉主耶穌的名，起來行走！」",
+    dialogueEn: "At the Beautiful Gate, John whispers: 'Peter, our purses are empty.'\nPeter grins and extends his fisherman's hand: 'Silver or gold I do not have, but what I do have I give you—walk!'"
+  },
+  {
+    id: "bond_paul_silas", pair: "保羅 × 提摩太與西拉", enPair: "Paul, Silas & Timothy", icons: "🎶📜",
+    heroes: ["paul", "philip"], needWins: 10,
+    buffZh: "永久加成：全軍起始士氣 +8，庇哩亞尋寶額外 +1 信心", buffEn: "Permanent: +8 Morale & +1 Berean Quiz Faith",
+    apply: { morale: 8, quizBonus: 1 },
+    dialogueZh: "夜半船艙燈火搖曳，保羅寫信寫到一半忽然笑了，補上一句叮嚀：「提摩太呀，因你胃口不清屢次患病，別再照常只喝冷水，稍微用點酒保養身子！」\n西拉在旁打趣：「使徒連打屬靈硬仗也不忘當大家的家庭醫生呢！」",
+    dialogueEn: "By flickering lamplight, Paul smiles and adds a note: 'Timothy, stop drinking only water and use a little wine for your stomach!'\nSilas chuckles: 'Even in the middle of a mission, our apostle plays family doctor!'"
+  },
+  {
+    id: "bond_esther_mordecai", pair: "以斯帖 × 末底改", enPair: "Esther & Mordecai", icons: "👑🕯️",
+    heroes: ["esther", "daniel"], needWins: 12,
+    buffZh: "永久加成：全軍最大生命 +12 HP", buffEn: "Permanent: +12 Max HP to all units",
+    apply: { hpFlat: 12 },
+    dialogueZh: "以斯帖在禁食第三夜望向書珊城燈火：「三十日未蒙召見，擅入內院按例必死。」\n末底改的字條在燭光下閃耀：「焉知妳得了王后的位分，不是為現今的機會嗎？」她深吸一口氣：「我若死，就死吧！」",
+    dialogueEn: "On the third night of fasting, Esther reads Mordecai's message: 'Who knows but that you came to royal position for such a time as this?'\nShe lifts her head: 'If I perish, I perish!'"
+  }
+];
 

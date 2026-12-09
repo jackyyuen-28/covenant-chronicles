@@ -286,7 +286,28 @@ function paintContinuousBattlefield(canvas, battle, sq) {
   drawRibbonPath(["=", "l"], "=", 0.44);
   drawRibbonPath(["L"], "L", 0.62, "rgba(255, 232, 130, 0.72)");
 
-  // 4. 森林、山脈、城牆與祭壇高層地貌
+  // 4. 森林、山脈、城牆與祭壇高層地貌（含 HD-2D 南側立體投影與水岸波紋高光）
+  ctx.save();
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const ch = battle.terrain[r][c];
+    if (ch === "m" || ch === "w" || ch === "t" || ch === "B" || ch === "c") {
+      const shG = ctx.createLinearGradient(0, (r + 0.72) * sq, 0, (r + 1.24) * sq);
+      shG.addColorStop(0, "rgba(8, 5, 2, 0.42)");
+      shG.addColorStop(1, "rgba(8, 5, 2, 0)");
+      ctx.fillStyle = shG;
+      ctx.fillRect(c * sq + sq * 0.06, (r + 0.78) * sq, sq * 0.88, sq * 0.42);
+    } else if (ch === "~" || ch === "r") {
+      ctx.strokeStyle = "rgba(185, 240, 255, 0.28)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      const wy = (r + 0.35 + ((r + c) % 2) * 0.26) * sq;
+      ctx.moveTo((c + 0.16) * sq, wy);
+      ctx.quadraticCurveTo((c + 0.5) * sq, wy - 3.5, (c + 0.84) * sq, wy);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+
   paintTerrainBand(["f"], "f", { inset: 0.05, shadow: "rgba(8, 22, 8, 0.68)", blur: 12 });
   paintTerrainBand(["m"], "m", { inset: 0.05, shadow: "rgba(18, 12, 6, 0.75)", blur: 12 });
   paintTerrainBand(["w"], "w", { inset: 0.05, shadow: "rgba(20, 32, 48, 0.65)", blur: 10 });
@@ -491,13 +512,58 @@ function renderRegionalMapBackdrops() {
 let _activeHeavenParams = null;
 function _redrawActiveHeaven() {
   if (_activeHeavenParams && _activeHeavenParams.canvas) {
-    paintHeavenBuilderCanvas(_activeHeavenParams.canvas, _activeHeavenParams.gridData, _activeHeavenParams.selectedSlot);
+    paintHeavenBuilderCanvas(_activeHeavenParams.canvas, _activeHeavenParams.gridData, _activeHeavenParams.selectedSlot, _activeHeavenParams.animPhase || 0);
   }
 }
 
-function paintHeavenBuilderCanvas(canvas, gridData, selectedSlot) {
+function computeHeavenSynergies(gridData) {
+  const links = [];
+  let bonusRegen = 0, bonusFaith = 0, bonusDefPct = 0;
+  const N = 7;
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const cell = gridData?.[r]?.[c];
+    if (!cell) continue;
+    // 1. 生命樹鄰接生命水河道 (Col 3 或相鄰 river_life) -> 回復加成 +50% (+3 regen/link)
+    if (cell.id === "tree_life") {
+      if (Math.abs(c - 3) === 1) {
+        links.push({ r1: r, c1: c, r2: r, c2: 3, color: "#72f59a", kind: "river_tree" });
+        bonusRegen += 3 * (cell.lv || 1);
+      }
+      for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < N && nc >= 0 && nc < N && gridData[nr][nc]?.id === "river_life") {
+          links.push({ r1: r, c1: c, r2: nr, c2: nc, color: "#68d8f5", kind: "river_tree" });
+          bonusRegen += 2 * (cell.lv || 1);
+        }
+      }
+    }
+    // 2. 庇哩亞書院鄰接七金燈台 -> 光明書苑 (+1 起始信心)
+    if (cell.id === "berea_academy") {
+      for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < N && nc >= 0 && nc < N && gridData[nr][nc]?.id === "lampstand") {
+          links.push({ r1: r, c1: c, r2: nr, c2: nc, color: "#ffe688", kind: "light_study" });
+          bonusFaith += 1;
+        }
+      }
+    }
+    // 3. 十二寶石城牆鄰接珍珠城門或其他寶石城牆 -> 聖城連綿光帶 (+3% DEF)
+    if (cell.id === "jewel_wall") {
+      for (const [dr, dc] of [[0,1],[1,0]]) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < N && nc >= 0 && nc < N && ["jewel_wall","pearl_gate"].includes(gridData[nr][nc]?.id)) {
+          links.push({ r1: r, c1: c, r2: nr, c2: nc, color: "#d7b4ff", kind: "wall_ring" });
+          bonusDefPct += 0.03;
+        }
+      }
+    }
+  }
+  return { links, bonusRegen, bonusFaith, bonusDefPct };
+}
+
+function paintHeavenBuilderCanvas(canvas, gridData, selectedSlot, animPhase = 0) {
   if (!canvas) return;
-  _activeHeavenParams = { canvas, gridData, selectedSlot };
+  _activeHeavenParams = { canvas, gridData, selectedSlot, animPhase };
   const N = 7;
   const sq = Math.floor(canvas.width / N);
   const ctx = canvas.getContext("2d");
@@ -571,6 +637,35 @@ function paintHeavenBuilderCanvas(canvas, gridData, selectedSlot) {
       ctx.strokeRect(c * sq + 2, r * sq + 2, sq - 4, sq - 4);
     }
   }
+
+  // 相鄰建築連動發光連線 (Adjacency Synergy Links)
+  const syn = computeHeavenSynergies(gridData);
+  ctx.save();
+  for (const lk of syn.links) {
+    ctx.strokeStyle = lk.color;
+    ctx.lineWidth = 3.2;
+    ctx.shadowColor = lk.color;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo((lk.c1 + 0.5) * sq, (lk.r1 + 0.5) * sq);
+    ctx.lineTo((lk.c2 + 0.5) * sq, (lk.r2 + 0.5) * sq);
+    ctx.stroke();
+  }
+  // 精金大道上緩緩漫步的聖徒／天使光點
+  const walkers = [
+    { x: ((animPhase * 28) % W), y: 3.5 * sq, col: "#fff4b8" },
+    { x: W - ((animPhase * 22 + 120) % W), y: 3.5 * sq, col: "#b4ecff" },
+    { x: 3.5 * sq, y: ((animPhase * 24 + 60) % H), col: "#ffe688" }
+  ];
+  for (const wk of walkers) {
+    ctx.fillStyle = wk.col;
+    ctx.shadowColor = wk.col;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(wk.x, wk.y, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
 }
 
 /* ============ 7. 肖像與雷達圖工具 ============ */

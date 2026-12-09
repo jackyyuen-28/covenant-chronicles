@@ -85,6 +85,32 @@ function getHeavenBonuses() {
       if (a.quizBonus) res.quizBonus += a.quizBonus;
     }
   }
+  if (typeof computeHeavenSynergies === "function") {
+    const syn = computeHeavenSynergies(h.grid);
+    res.regen += syn.bonusRegen;
+    res.faithStart += syn.bonusFaith;
+    res.defPct += syn.bonusDefPct;
+  }
+  return res;
+}
+
+function getBondBonuses() {
+  const res = { atkPct: 0, defPct: 0, hpFlat: 0, morale: 0, regen: 0, comboPct: 0, faithStart: 0, healPct: 0, quizBonus: 0 };
+  if (typeof FELLOWSHIP_BONDS === "undefined") return res;
+  const wins = userStats.wonIds.length;
+  for (const bd of FELLOWSHIP_BONDS) {
+    if (wins < bd.needWins || !bd.apply) continue;
+    const a = bd.apply;
+    if (a.atkPct) res.atkPct += a.atkPct;
+    if (a.defPct) res.defPct += a.defPct;
+    if (a.hpFlat) res.hpFlat += a.hpFlat;
+    if (a.morale) res.morale += a.morale;
+    if (a.regen) res.regen += a.regen;
+    if (a.comboPct) res.comboPct += a.comboPct;
+    if (a.faithStart) res.faithStart += a.faithStart;
+    if (a.healPct) res.healPct += a.healPct;
+    if (a.quizBonus) res.quizBonus += a.quizBonus;
+  }
   return res;
 }
 
@@ -111,21 +137,22 @@ function getRelicBonuses() {
     if (a.quizBonus) res.quizBonus += a.quizBonus;
   }
   const hb = getHeavenBonuses();
-  res.atkPct += hb.atkPct;
-  res.defPct += hb.defPct;
-  res.hpFlat += hb.hpFlat;
+  const bb = getBondBonuses();
+  res.atkPct += hb.atkPct + bb.atkPct;
+  res.defPct += hb.defPct + bb.defPct;
+  res.hpFlat += hb.hpFlat + bb.hpFlat;
   res.movFlat += hb.movFlat;
-  res.morale += hb.morale;
+  res.morale += hb.morale + bb.morale;
   res.startShield = res.startShield || hb.startShield;
-  res.regen += hb.regen;
-  res.comboPct += hb.comboPct;
-  res.faithStart += hb.faithStart;
+  res.regen += hb.regen + bb.regen;
+  res.comboPct += hb.comboPct + bb.comboPct;
+  res.faithStart += hb.faithStart + bb.faithStart;
   res.miracleDisc += hb.miracleDisc;
-  res.healPct += hb.healPct;
+  res.healPct += hb.healPct + bb.healPct;
   res.moraleDrain += hb.moraleDrain;
   res.heroBoost += hb.heroBoost;
   res.expMult = Math.max(res.expMult, hb.expMult);
-  res.quizBonus += hb.quizBonus;
+  res.quizBonus += hb.quizBonus + bb.quizBonus;
   return res;
 }
 
@@ -358,17 +385,48 @@ const AmbientFX = {
         this.ctx.closePath();
         this.ctx.fill();
       }
-      // 緩緩上升的金耀微塵
+      // 緩緩上升的時代主題微塵粒子（五經火花／福音水光／天界星光）
+      const th = state?.battle?.theater || "kingdom";
+      const moteRgb = th === "pentateuch" || th === "prophets" ? "255,198,118"
+        : (th === "gospels" ? "155,240,255" : (th === "acts" ? "215,195,255" : "255,235,165"));
       for (const m of this.motes) {
         m.x += m.vx + Math.sin(this.t + m.ph) * 0.14;
         m.y += m.vy;
         if (m.y < -8) { m.y = ch + 8; m.x = Math.random() * cw; }
         if (m.x < 0) m.x = cw; else if (m.x > cw) m.x = 0;
         const a = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(this.t * 1.8 + m.ph));
-        this.ctx.fillStyle = `rgba(255,235,165,${a.toFixed(2)})`;
+        this.ctx.fillStyle = `rgba(${moteRgb},${a.toFixed(2)})`;
         this.ctx.beginPath();
         this.ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
         this.ctx.fill();
+      }
+
+      // Into-the-Breach 風格：敵軍下回合攻擊意圖預告弧線 (Enemy Intent Telegraphs)
+      if (state && !state.over && state.turn === "player") {
+        const sqX = cw / state.cols, sqY = ch / state.rows;
+        const aiList = piecesOf(state, "ai");
+        this.ctx.lineWidth = 2.0;
+        this.ctx.setLineDash([5, 5]);
+        this.ctx.lineDashOffset = -this.t * 18;
+        for (const ai of aiList) {
+          if (PIECE_DEFS[ai.type]?.noAttack) continue;
+          const tgts = computeAttackTargets(state, ai);
+          if (!tgts.length) continue;
+          tgts.sort((a, b) => state.board[a.r][a.c].hp - state.board[b.r][b.c].hp);
+          const t0 = tgts[0];
+          const x1 = (ai.c + 0.5) * sqX, y1 = (ai.r + 0.5) * sqY;
+          const x2 = (t0.c + 0.5) * sqX, y2 = (t0.r + 0.5) * sqY;
+          this.ctx.strokeStyle = "rgba(255, 110, 95, 0.58)";
+          this.ctx.beginPath();
+          this.ctx.moveTo(x1, y1);
+          this.ctx.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 - 14, x2, y2);
+          this.ctx.stroke();
+          this.ctx.fillStyle = "rgba(255, 110, 95, 0.78)";
+          this.ctx.beginPath();
+          this.ctx.arc(x2, y2, 3.8, 0, Math.PI * 2);
+          this.ctx.fill();
+        }
+        this.ctx.setLineDash([]);
       }
       this.ctx.restore();
       this.rafId = requestAnimationFrame(step);
@@ -383,6 +441,15 @@ const AmbientFX = {
     }
   }
 };
+
+function triggerBoardShake() {
+  const stack = document.getElementById("board-stack");
+  if (!stack) return;
+  stack.classList.remove("shake");
+  void stack.offsetWidth;
+  stack.classList.add("shake");
+  setTimeout(() => stack.classList.remove("shake"), 240);
+}
 
 let cutInTimer = null;
 function showCutIn(title, sub, portraitImg = "assets/cover-art.jpg") {
@@ -441,7 +508,7 @@ function canStand(def, tChar) {
 function getEffectiveMov(st, p) {
   const def = PIECE_DEFS[p.type];
   let mov = def.mov;
-  if (p.side === "player") mov += getRelicBonuses().movFlat;
+  if (p.side === "player") mov += getRelicBonuses().movFlat + (st?.blessingMod?.mov || 0);
   return mov;
 }
 
@@ -1016,6 +1083,8 @@ function startBattle(battle) {
     captured: { player: [], ai: [] },
     usedCards: [],
     choiceUsed: false,
+    blessingMod: { mov: 0, regen: 0, combo: 0, gloryBonus: 0, expMult: 1 },
+    activeBlessing: null,
     historyStack: [],
     over: false,
     busy: false
@@ -1032,6 +1101,43 @@ function startBattle(battle) {
   buildBoard();
   updateAllPanels();
   renderSelectedUnitCard(null);
+  showBlessingDraftModal(state);
+}
+
+function showBlessingDraftModal(st) {
+  if (!st || st.over || typeof BLESSING_DRAFTS === "undefined") return;
+  const pool = [...BLESSING_DRAFTS];
+  const picks = [];
+  for (let i = 0; i < 3 && pool.length; i++) {
+    const idx = Math.floor(Math.random() * pool.length);
+    picks.push(pool.splice(idx, 1)[0]);
+  }
+  const cardsHtml = picks.map((bl, i) => `
+    <div class="blessing-card" data-bidx="${i}">
+      <div class="bc-icon">${bl.icon}</div>
+      <div class="bc-name">${T(bl.name, bl.en)}</div>
+      <div class="bc-ref">${bl.ref}</div>
+      <div class="bc-desc">${T(bl.desc, bl.enDesc)}</div>
+    </div>
+  `).join("");
+  openModal(`
+    <h2>✨ ${T("開局聖靈恩賜三選一 · 選擇本場流派祝福", "Opening Blessing Draft · Pick 1 Grace")}</h2>
+    <p style="font-size:12.5px;color:var(--dim)">${T("每場戰局皆可挑選一項獨特聖經恩賜，打造截然不同的戰術流派！", "Draft one distinct Biblical blessing to shape your tactical run!")}</p>
+    <div class="blessing-draft-grid">${cardsHtml}</div>
+  `, [{ label: T("直接開戰 (略過)", "Skip"), cls: "ghost", onClick: closeModal }], true);
+
+  document.querySelectorAll(".blessing-card").forEach(el => {
+    el.addEventListener("click", () => {
+      const bl = picks[+el.dataset.bidx];
+      st.activeBlessing = bl;
+      bl.apply(st);
+      closeModal();
+      BiblicalAudio.playMiracleChime();
+      showCutIn(`${bl.icon} ${T(bl.name, bl.en)}`, T(bl.desc, bl.enDesc), "assets/cover-art.jpg");
+      addLog(`✨ ${T(`領受開局祝福【${bl.name}】：${bl.desc}`, `Drafted [${bl.en}]: ${bl.enDesc}`)}`, "good");
+      buildBoard(); updateAllPanels();
+    });
+  });
 }
 
 function addLog(msg, cls = "") {
@@ -1195,7 +1301,8 @@ async function onCellClick(r, c) {
   // 點選棋子檢視與選中
   const p = st.board[r][c];
   if (p && p.side === "player") {
-    BiblicalAudio.playHarpNote(440 + (7 - r) * 30, 0.35);
+    if (p.heroId && typeof BiblicalAudio.playHeroLeitmotif === "function") BiblicalAudio.playHeroLeitmotif(p.heroId);
+    else BiblicalAudio.playHarpNote(440 + (7 - r) * 30, 0.35);
     st.selected = p;
     st.legal = p.hasMoved ? [] : computeReachableMoves(st, p);
     st.attackTargets = p.hasActed ? [] : computeAttackTargets(st, p);
@@ -1341,7 +1448,7 @@ function calcDamage(st, att, defUnit, mult = 1.0, ignoreDefPct = 0, rollCrit = t
 
   const flankers = findFlankingAllies(st, att, defUnit);
   const hasCombo = flankers.length > 0;
-  if (hasCombo) rawAtk *= (1.25 + (rb.comboPct || 0));
+  if (hasCombo) rawAtk *= (1.25 + (rb.comboPct || 0) + (att.side === "player" ? (st.blessingMod?.combo || 0) : 0));
 
   const tDef = TERRAIN[terrAt(st, defUnit.r, defUnit.c)]?.def || 0;
   let effectiveDef = defUnit.def * (1 + tDef / 100) * (1 - ignoreDefPct);
@@ -1359,7 +1466,7 @@ function calcDamage(st, att, defUnit, mult = 1.0, ignoreDefPct = 0, rollCrit = t
 function awardExp(st, unit, amt) {
   if (unit.side !== "player" || unit.hp <= 0) return;
   const rb = getRelicBonuses();
-  const bonus = selectedLoadout === "standard" ? 1.2 : 1.0;
+  const bonus = (selectedLoadout === "standard" ? 1.2 : 1.0) * (st?.blessingMod?.expMult || 1);
   unit.exp += Math.round(amt * rb.expMult * bonus);
   if (unit.exp >= 100 && unit.lv < 5) {
     unit.exp -= 100;
@@ -1397,20 +1504,47 @@ async function executeAttack(att, tr, tc, mult = 1.0, ignoreDef = 0) {
   const shieldBlocked = target.entrenched;
   const calc = calcDamage(st, att, target, mult, ignoreDef);
   let finalDmg = shieldBlocked ? Math.max(8, Math.round(calc.dmg * 0.45)) : calc.dmg;
-  if (shieldBlocked) target.entrenched = false;
+  if (shieldBlocked) {
+    target.entrenched = false;
+    if (typeof BiblicalAudio.playShieldBreak === "function") BiblicalAudio.playShieldBreak();
+    VFX.addRing(tr, tc, "#8ee5ff", 36);
+  }
 
   if (calc.hasCombo) {
     BiblicalAudio.playCombo();
     for (const fl of calc.flankers) VFX.addBolt(fl.r, fl.c, tr, tc, "#ffe688");
-    VFX.addText(att.r, att.c, "⚡COMBO!", "#ffe688", 14);
+    VFX.addText(att.r, att.c, "⚡同心夾擊!", "#ffe688", 14);
   }
 
   VFX.addSlash(tr, tc, calc.isCrit ? "#ff6b6b" : "#fff2b0");
+  if (calc.isCrit || finalDmg >= 55 || target.hp - finalDmg <= 0) triggerBoardShake();
   target.hp = Math.max(0, target.hp - finalDmg);
   const rb = att.side === "player" ? getRelicBonuses() : { moraleDrain: 0 };
   target.morale = Math.max(0, target.morale - 15 - (rb.moraleDrain || 0));
 
-  VFX.addText(tr, tc, `${calc.isCrit ? "CRIT " : ""}-${finalDmg}${shieldBlocked ? " 🛡️" : ""}`, calc.isCrit ? "#ff6b6b" : "#ffdf80", calc.isCrit ? 17 : 15);
+  VFX.addText(tr, tc, `${calc.isCrit ? "會心 " : ""}-${finalDmg}${shieldBlocked ? " 🛡️破盾" : ""}`, calc.isCrit ? "#ff6b6b" : "#ffdf80", calc.isCrit ? 17 : 15);
+
+  // 推擠擊退機關 (Into-the-Breach 地形互動：藤牌衛隊/護航舟/火車火馬可擊退敵軍 1 格！)
+  if (target.hp > 0 && ["tank", "destroyer", "armoredtrain"].includes(att.type)) {
+    const dr = Math.sign(tr - att.r), dc = Math.sign(tc - att.c);
+    const pr = tr + dr, pc = tc + dc;
+    if (inBounds(st, pr, pc) && !st.board[pr][pc] && canStand(defDef, terrAt(st, pr, pc))) {
+      st.board[tr][tc] = null;
+      target.r = pr; target.c = pc;
+      st.board[pr][pc] = target;
+      VFX.addText(pr, pc, "💨擊退!", "#8ee5ff", 12);
+      const pushedTerr = terrAt(st, pr, pc);
+      if (pushedTerr === "x") {
+        target.hp = Math.max(0, target.hp - 20);
+        VFX.addText(pr, pc, "🌵撞荊棘 -20!", "#ff7878", 13);
+        addLog(`💨 擊退敵軍撞入荊棘網羅，額外受損 20 HP！`, "good");
+      } else if (pushedTerr === "g") {
+        target.morale = Math.max(0, target.morale - 25);
+        VFX.addText(pr, pc, "陷泥沼!", "#ffae42", 12);
+      }
+      tr = pr; tc = pc;
+    }
+  }
 
   const tgtName = target.foeName || T(defDef.name, defDef.en);
   addLog(`⚔️ ${T(attDef.name, attDef.en)} 攻擊 ${tgtName} 造成 ${finalDmg} 傷害！${calc.hasCombo ? "【⚡連攜夾擊】" : ""}${calc.isCounter ? "【剋制】" : ""}`, "cap");
@@ -1956,7 +2090,7 @@ async function runAiTurn() {
   for (const u of piecesOf(st, "player")) {
     u.hasMoved = false; u.hasActed = false;
     const t = TERRAIN[terrAt(st, u.r, u.c)];
-    let heal = (t?.heal || 0) + rb.regen;
+    let heal = (t?.heal || 0) + rb.regen + (st.blessingMod?.regen || 0);
     if (dayIdx === 2 && (terrAt(st, u.r, u.c) === "f" || terrAt(st, u.r, u.c) === ".")) heal += 8;
     if (dayIdx === 6) {
       heal += 18;
@@ -2077,11 +2211,12 @@ function endGame(isWin, reason) {
 
   const b = state.battle;
   let resNote = "";
+  const h = ensureHeavenState();
   if (isWin) {
-    const h = ensureHeavenState();
     const firstWin = !userStats.wonIds.includes(b.id);
     if (firstWin) userStats.wonIds.push(b.id);
-    const gGain = firstWin ? 25 : 10, sGain = firstWin ? 20 : 8, fGain = firstWin ? 10 : 5;
+    const gGain = (firstWin ? 25 : 10) + (state.blessingMod?.gloryBonus || 0);
+    const sGain = firstWin ? 20 : 8, fGain = firstWin ? 10 : 5;
     h.glory += gGain; h.stone += sGain; h.fruit += fGain;
     saveUserStats();
     updateTopRankPill();
@@ -2092,6 +2227,15 @@ function endGame(isWin, reason) {
       resNote += `<br>👑 ${T(`再完成 ${nxtRelic.need - userStats.wonIds.length} 卷戰役即可解鎖聖物【${nxtRelic.icon} ${nxtRelic.name}】！`, `${nxtRelic.need - userStats.wonIds.length} more win(s) to unlock ${nxtRelic.en}!`)}`;
     }
     resNote += `</div>`;
+  } else {
+    // 敗不餒恩典保底 (Hades-style Grace Progression)
+    const gCons = Math.max(4, (state.captured?.player?.length || 0) * 4);
+    const sCons = Math.max(3, (state.captured?.player?.length || 0) * 3);
+    h.glory += gCons; h.stone += sCons;
+    saveUserStats();
+    resNote = `<div style="margin:6px 0;padding:8px 12px;border-radius:6px;background:rgba(95,70,40,0.28);border:1px solid #8a6a38;color:#ffe699;font-size:12px">
+      🕊️ ${T(`曠野恩典保底：雖暫退陣線，仍帶回 ✨+${gCons} 榮耀 · 💎+${sCons} 寶石，可先升級天堂聖城再戰！`, `Grace Kept: Earned ✨+${gCons} Glory & 💎+${sCons} Gemstone to strengthen New Jerusalem!`)}
+    </div>`;
   }
 
   const nextBattle = BATTLES.find(x => x.id === b.id + 1);
@@ -2106,8 +2250,9 @@ function endGame(isWin, reason) {
       <small>—— ${T(b.ref, b.enRef)}</small>
     </div>
   `, [
+    ...(isWin ? [{ label: `🖼️ ${T("下載見證卡 PNG", "Save Witness Card")}`, cls: "ghost", onClick: () => exportWitnessCard(b) }] : []),
     { label: `✨ ${T("庇哩亞尋寶問答", "Berean Treasure")}`, cls: "ghost", onClick: () => { closeModal(); triggerBibleQuiz(true); } },
-    ...(isWin ? [{ label: `🏛️ ${T("天堂建造模式", "Heaven Builder")}`, cls: "ghost", onClick: () => { closeModal(); openHeavenBuilder(); } }] : []),
+    { label: `🏛️ ${T("天堂建造模式", "Heaven Builder")}`, cls: "ghost", onClick: () => { closeModal(); openHeavenBuilder(); } },
     { label: `↻ ${T("重戰本篇", "Replay")}`, cls: "ghost", onClick: () => { closeModal(); startBattle(b); } },
     ...(nextBattle ? [{ label: `➡️ ${T("下一篇", "Next")}: #${nextBattle.id}`, onClick: () => { closeModal(); openBriefing(nextBattle); } }] : []),
     { label: `🗺 ${T("返回全景地圖", "World Map")}`, cls: "ghost", onClick: () => { closeModal(); renderWorldMapPins(); showScreen("screen-map"); } }
@@ -2219,7 +2364,9 @@ function closeModal() {
 function triggerBibleQuiz(allowWhenOver = false) {
   if (!state || (state.over && !allowWhenOver)) return;
   BiblicalAudio.playHarpChord([440, 554.37, 659.25], 0.07);
-  const qObj = BIBLE_QUIZ_BANK[(state.battle.id + state.turnNum) % BIBLE_QUIZ_BANK.length];
+  const eraMatches = BIBLE_QUIZ_BANK.filter(q => q.era === state.battle.theater);
+  const pool = eraMatches.length ? eraMatches : BIBLE_QUIZ_BANK;
+  const qObj = pool[(state.battle.id + state.turnNum) % pool.length];
   const rb = getRelicBonuses();
   const reward = 3 + rb.quizBonus;
 
@@ -2399,6 +2546,8 @@ function initEvents() {
   }
   document.getElementById("btn-codex-map").addEventListener("click", showCodexModal);
   document.getElementById("btn-heroes-map").addEventListener("click", showHeroesModal);
+  const btnBonds = document.getElementById("btn-bonds-map");
+  if (btnBonds) btnBonds.addEventListener("click", showBondsModal);
   document.getElementById("btn-relics-map").addEventListener("click", showRelicsModal);
   document.getElementById("btn-honors-map").addEventListener("click", showHonorsModal);
   document.getElementById("btn-saves-map").addEventListener("click", showBookmarksModal);
@@ -2646,6 +2795,15 @@ function cycleNextReadyUnit() {
 }
 
 let selectedHeavenSlot = { r: 3, c: 3 };
+let heavenAnimRaf = null;
+let heavenAnimPhase = 0;
+
+function stopHeavenLoop() {
+  if (heavenAnimRaf) {
+    cancelAnimationFrame(heavenAnimRaf);
+    heavenAnimRaf = null;
+  }
+}
 
 function openHeavenBuilder() {
   ensureHeavenState();
@@ -2653,6 +2811,18 @@ function openHeavenBuilder() {
   BiblicalAudio.startBGM("heaven");
   showScreen("screen-heaven");
   renderHeavenUI();
+  stopHeavenLoop();
+  const loop = () => {
+    const scr = document.getElementById("screen-heaven");
+    if (!scr || scr.classList.contains("hidden")) { heavenAnimRaf = null; return; }
+    heavenAnimPhase += 0.018;
+    const canvas = document.getElementById("heaven-canvas");
+    if (canvas && typeof paintHeavenBuilderCanvas === "function") {
+      paintHeavenBuilderCanvas(canvas, ensureHeavenState().grid, selectedHeavenSlot, heavenAnimPhase);
+    }
+    heavenAnimRaf = requestAnimationFrame(loop);
+  };
+  heavenAnimRaf = requestAnimationFrame(loop);
 }
 
 function constructOrUpgradeBuilding(r, c, bpId) {
@@ -2717,10 +2887,12 @@ function renderHeavenUI() {
   const sumEl = document.getElementById("heaven-bonuses-summary");
   if (sumEl) {
     const hb = getHeavenBonuses();
+    const syn = typeof computeHeavenSynergies === "function" ? computeHeavenSynergies(h.grid) : { links: [], bonusRegen: 0, bonusFaith: 0, bonusDefPct: 0 };
     sumEl.innerHTML = `
       <span class="res-pill">⚔️ +${Math.round(hb.atkPct * 100)}% ATK / 🛡️ +${Math.round(hb.defPct * 100)}% DEF</span>
       <span class="res-pill">❤️ +${hb.hpFlat} HP / ✨ +${hb.faithStart} ${T("初始信心", "Start Faith")}</span>
       <span class="res-pill">👣 +${hb.movFlat} MOV / 🌿 +${hb.regen} ${T("每回合回復", "Regen")}</span>
+      <span class="res-pill" style="border-color:#72f59a;color:#9cf0be">🔗 ${T("相鄰連動連線", "Adjacency Links")}: <b>${syn.links.length}</b></span>
     `;
   }
 
@@ -2784,4 +2956,84 @@ function renderHeavenUI() {
       });
     });
   }
+}
+
+/* ============ 17. 雲彩同行牽絆小劇場 & 雙語見證卡 PNG 匯出 ============ */
+function showBondsModal() {
+  BiblicalAudio.playHarpChord([392, 493.88, 587.33, 783.99], 0.06);
+  const wins = userStats.wonIds.length;
+  const items = (typeof FELLOWSHIP_BONDS !== "undefined" ? FELLOWSHIP_BONDS : []).map(bd => {
+    const unlocked = wins >= bd.needWins;
+    return `<div class="bond-card ${unlocked ? "unlocked" : ""}">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b style="color:#ffe688;font-size:13.5px">${bd.icons} ${T(bd.pair, bd.enPair)}</b>
+        <span style="font-size:10.5px;color:${unlocked ? "var(--good)" : "var(--dim)"}">${unlocked ? "✅ " + T("已同心立約", "Unlocked") : T(`需通關 ${bd.needWins} 卷`, `${bd.needWins} Wins`)}</span>
+      </div>
+      <div style="font-size:11px;color:#8ee5ff">${T(bd.buffZh, bd.buffEn)}</div>
+      ${unlocked
+        ? `<div class="bond-dialogue-box">${T(bd.dialogueZh, bd.dialogueEn).replace(/\n/g, "<br>")}</div>`
+        : `<div style="font-size:11px;color:var(--dim);font-style:italic">🔒 ${T("通關更多聖經戰役即可解鎖這對同工的溫馨對話與永久加持！", "Clear more chapters to unlock their fellowship story & blessing!")}</div>`}
+    </div>`;
+  }).join("");
+  openModal(`
+    <h2>🤝 ${T("雲彩同行牽絆 · 聖經同工對話錄", "Covenant Fellowship Bonds")}</h2>
+    <p style="font-size:12px;color:var(--dim)">${T("隨著您走過歷代聖經戰役，神國同工間的真實情誼將陸續解鎖並永久祝福全軍！", "Progress through campaigns to unlock heartfelt Biblical fellowship dialogues and permanent army buffs!")}</p>
+    <div class="bond-grid">${items}</div>
+  `, [{ label: T("關閉", "Close"), onClick: closeModal }], true);
+}
+
+function exportWitnessCard(battle) {
+  if (!battle) return;
+  const cv = document.createElement("canvas");
+  cv.width = 800; cv.height = 460;
+  const ctx = cv.getContext("2d");
+
+  const bg = ctx.createLinearGradient(0, 0, 800, 460);
+  bg.addColorStop(0, "#1d140a");
+  bg.addColorStop(0.5, "#110d1b");
+  bg.addColorStop(1, "#09070d");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 800, 460);
+
+  ctx.strokeStyle = "#eab854"; ctx.lineWidth = 4; ctx.strokeRect(14, 14, 772, 432);
+  ctx.strokeStyle = "rgba(255,234,159,0.35)"; ctx.lineWidth = 1.5; ctx.strokeRect(24, 24, 752, 412);
+
+  const hero = BIBLICAL_HEROES[battle.heroId] || BIBLICAL_HEROES.david;
+  const rk = getCurrentRank();
+
+  ctx.fillStyle = "#ffe688";
+  ctx.font = '700 22px "Noto Serif TC", Georgia, serif';
+  ctx.fillText("📜 聖約經緯：永恆對局 · COVENANT CHRONICLES", 44, 68);
+
+  ctx.fillStyle = "#f6efe0";
+  ctx.font = '900 28px "Noto Serif TC", Georgia, serif';
+  ctx.fillText(`#${battle.id} ${battle.nameZh}`, 44, 122);
+  ctx.fillStyle = "#8ee5ff";
+  ctx.font = '600 18px Georgia, serif';
+  ctx.fillText(`${battle.nameEn}  |  ${battle.ref} (${battle.enRef})`, 44, 152);
+
+  ctx.fillStyle = "rgba(234,184,84,0.14)";
+  ctx.fillRect(44, 182, 712, 138);
+  ctx.strokeStyle = "rgba(234,184,84,0.5)";
+  ctx.strokeRect(44, 182, 712, 138);
+
+  ctx.fillStyle = "#fff4cc";
+  ctx.font = '700 20px "Noto Serif TC", serif';
+  ctx.fillText(`「${battle.quoteZh.slice(0, 34)}」`, 62, 232);
+  ctx.fillStyle = "#d5e8f8";
+  ctx.font = 'italic 16px Georgia, serif';
+  ctx.fillText(`"${battle.quoteEn.slice(0, 74)}"`, 62, 274);
+
+  ctx.fillStyle = "#72f59a";
+  ctx.font = '700 17px "Noto Serif TC", sans-serif';
+  ctx.fillText(`👑 ${hero.name} (${hero.enName})  ·  ${rk.badge} ${rk.title} (${userStats.wonIds.length}/120)`, 44, 368);
+  ctx.fillStyle = "#b8a382";
+  ctx.font = '14px sans-serif';
+  ctx.fillText("https://jackyyuen-28.github.io/covenant-chronicles/", 44, 406);
+
+  try {
+    const a = document.createElement("a");
+    a.download = `covenant-chronicles-ch${battle.id}.png`;
+    a.href = cv.toDataURL("image/png");
+    a.click();
+  } catch (e) {}
 }

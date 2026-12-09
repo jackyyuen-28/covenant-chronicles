@@ -10,6 +10,8 @@ const BiblicalAudio = {
   enabled: true,
   bgmEnabled: true,
   bgmTimer: null,
+  ambientNode: null,
+  ambientGain: null,
   currentEra: "map",
   phraseIdx: 0,
   beatIdx: 0,
@@ -100,6 +102,7 @@ const BiblicalAudio = {
       clearTimeout(this.bgmTimer);
       this.bgmTimer = null;
     }
+    this.stopAmbientSoundscape();
   },
 
   freq(note) {
@@ -338,6 +341,7 @@ const BiblicalAudio = {
     const suite = SUITES[era] || SUITES.map;
     this.phraseIdx = 0;
     this.beatIdx = 0;
+    this.startAmbientSoundscape(era);
 
     // 使用動態節奏排程 (setTimeout 隨樂句產生自然微呼吸與多變織體)
     const scheduleNext = () => {
@@ -540,5 +544,93 @@ const BiblicalAudio = {
 
   playLevelUp() {
     this.playHarpChord([392, 493.88, 587.33, 783.99, 987.77], 0.06);
+  },
+
+  playShieldBreak() {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    [1318.5, 1046.5, 783.99].forEach((freq, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, now + i * 0.035);
+      g.gain.setValueAtTime(0.08, now + i * 0.035);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.035 + 0.16);
+      osc.connect(g); g.connect(this.dryGain); g.connect(this.reverbNode);
+      osc.start(now + i * 0.035); osc.stop(now + i * 0.035 + 0.18);
+    });
+  },
+
+  playHeroLeitmotif(heroId) {
+    if (!this.enabled) return;
+    const motifs = {
+      yahweh: [523.25, 659.25, 783.99, 1046.5],
+      moses: [293.66, 349.23, 440, 587.33],
+      joshua: [349.23, 440, 523.25, 698.46],
+      david: [392, 493.88, 587.33, 783.99],
+      elijah: [329.63, 392, 493.88, 659.25],
+      daniel: [329.63, 440, 523.25, 659.25],
+      jesus: [523.25, 587.33, 659.25, 783.99],
+      peter: [261.63, 329.63, 392, 523.25],
+      paul: [440, 523.25, 659.25, 880],
+      john: [587.33, 659.25, 783.99, 1174.66]
+    };
+    const notes = motifs[heroId] || [440, 554.37, 659.25];
+    this.playHarpChord(notes, 0.055, 0.07);
+  },
+
+  startAmbientSoundscape(era = "map") {
+    this.stopAmbientSoundscape();
+    if (!this.enabled || !this.bgmEnabled || !this.ctx) return;
+    try {
+      const rate = this.ctx.sampleRate;
+      const len = Math.floor(rate * 3.0);
+      const buf = this.ctx.createBuffer(1, len, rate);
+      const d = buf.getChannelData(0);
+      let last = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        last = (last + 0.03 * w) / 1.03;
+        d[i] = last * 3.2;
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      const isWater = (era === "gospels" || era === "acts");
+      const isCelestial = (era === "heaven");
+      filter.frequency.value = isCelestial ? 920 : (isWater ? 420 : 310);
+      filter.Q.value = isCelestial ? 2.4 : 1.1;
+
+      const lfo = this.ctx.createOscillator();
+      const lfoGain = this.ctx.createGain();
+      lfo.frequency.value = isWater ? 0.14 : 0.07;
+      lfoGain.gain.value = isWater ? 140 : 65;
+      lfo.connect(lfoGain);
+      lfoGain.connect(filter.frequency);
+
+      const g = this.ctx.createGain();
+      g.gain.value = isCelestial ? 0.016 : 0.026;
+
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(this.masterGain);
+      src.start();
+      lfo.start();
+      this.ambientNode = { src, lfo };
+      this.ambientGain = g;
+    } catch (e) {}
+  },
+
+  stopAmbientSoundscape() {
+    if (this.ambientNode) {
+      try { this.ambientNode.src.stop(); this.ambientNode.lfo.stop(); } catch (e) {}
+      this.ambientNode = null;
+    }
+    this.ambientGain = null;
   }
 };
