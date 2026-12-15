@@ -720,3 +720,53 @@ body.theme-bible-newjerusalem { --bg:#060412; --bg2:#0c0821; --panel:#140e2e; --
   background: rgba(0,0,0,0.42); border-left: 3px solid #ffe688; padding: 7px 10px;
   border-radius: 4px; font-size: 11.5px; line-height: 1.55; color: #f6efe0; margin-top: 4px;
 }
+
+/* ---------- 雙模式狀態、關卡專屬規則、積分殿堂與全息閃卡冊 ---------- */
+.pin.locked-pin { opacity: 0.34; }
+.pin.locked-pin .pin-dot { fill: #4a4540 !important; stroke: #8c8276 !important; }
+.pin.frontier-pin .pin-ring { stroke: #ffe688; stroke-width: 2.2; animation: unitBreathe 1.8s infinite; }
+
+.bl-item.locked { opacity: 0.48; filter: grayscale(0.55); border-style: dashed; }
+.stage-rule-pill {
+  font-size: 11.5px; color: #8ee5ff; background: rgba(14, 28, 42, 0.85);
+  border: 1px solid #35678a; border-radius: 6px; padding: 4px 10px;
+  margin: 0 auto 4px; text-align: center; max-width: 96%;
+}
+
+.unlock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; max-height: 410px; overflow-y: auto; margin-top: 10px; }
+.unlock-card {
+  background: rgba(20, 15, 10, 0.94); border: 1.5px solid var(--line); border-radius: 8px;
+  padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+}
+.unlock-card.owned { border-color: #52c975; background: rgba(18, 42, 28, 0.88); }
+
+@keyframes foilShimmer {
+  0% { background-position: -150% 0; }
+  100% { background-position: 250% 0; }
+}
+.foil-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 11px; max-height: 420px; overflow-y: auto; margin-top: 10px; }
+.foil-card {
+  position: relative; border-radius: 10px; overflow: hidden; background: #140f0a;
+  border: 2px solid #8a6c3c; padding: 6px; transition: transform .2s, box-shadow .2s;
+  display: flex; flex-direction: column; gap: 5px;
+}
+.foil-card.collected:hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 10px 26px rgba(255, 224, 120, 0.35); }
+.foil-card.rarity-gold   { border-color: #ffe688; box-shadow: 0 0 14px rgba(255, 225, 110, 0.38); }
+.foil-card.rarity-silver { border-color: #9de2ff; box-shadow: 0 0 12px rgba(120, 215, 255, 0.28); }
+.foil-card.rarity-bronze { border-color: #d99156; }
+.foil-card.locked-foil { opacity: 0.44; filter: grayscale(0.9); border-style: dashed; }
+.foil-art-wrap {
+  position: relative; height: 132px; border-radius: 6px; overflow: hidden;
+  background: #0b0806; border: 1px solid rgba(255,230,150,0.35);
+}
+.foil-art-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.foil-card.collected .foil-art-wrap::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 20%, rgba(255,240,170,0.28) 42%, rgba(130,235,255,0.28) 52%, transparent 72%);
+  background-size: 200% 100%; animation: foilShimmer 4.5s linear infinite;
+}
+.foil-badge {
+  position: absolute; top: 5px; right: 5px; z-index: 2; padding: 2px 6px; border-radius: 4px;
+  font-size: 9.5px; font-weight: 900; background: rgba(12,8,4,0.88); color: #ffe688; border: 1px solid currentColor;
+}
+.foil-mini-reveal { max-width: 240px; margin: 10px auto; }

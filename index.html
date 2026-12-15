@@ -28,6 +28,8 @@
       <div class="cmd-rank-pill" id="btn-honors-map" title="雲彩見證人榜與聖物勳章 / Hall of Witnesses"></div>
       <button class="btn ghost sm" id="btn-bgm-toggle">🎵 聖樂 BGM：開</button>
       <button class="btn ghost sm" id="btn-heaven-map">🏛️ 天堂建造 Heaven</button>
+      <button class="btn ghost sm" id="btn-score-shop">⭐ 積分殿堂</button>
+      <button class="btn ghost sm" id="btn-foil-album">🃏 聖經閃卡冊</button>
       <button class="btn ghost sm" id="btn-relics-map">👑 全副軍裝</button>
       <button class="btn ghost sm" id="btn-heroes-map">⚔️ 38 聖經英傑錄</button>
       <button class="btn ghost sm" id="btn-bonds-map">🤝 同行牽絆</button>
@@ -40,6 +42,12 @@
   <div id="map-main">
     <div id="map-wrap">
       <div id="map-top-bar">
+        <div class="map-legend-pills" id="map-mode-tabs">
+          <span class="pill-label">⚔️ <span data-bi="模式|Mode">模式</span>：</span>
+          <button class="map-mini-btn active" data-mode="chronicle_ot" data-bi="📜 舊約正傳 (1-60)|OT Chronicle">📜 舊約正傳 (1-60)</button>
+          <button class="map-mini-btn" data-mode="chronicle_nt" data-bi="✝️ 新約正傳 (61-120)|NT Chronicle">✝️ 新約正傳 (61-120)</button>
+          <button class="map-mini-btn" data-mode="sandbox" data-bi="🏜️ 沙盒自由模式|Sandbox">🏜️ 沙盒自由模式</button>
+        </div>
         <div class="map-legend-pills" id="map-realm-tabs">
           <span class="pill-label">🗺️ <span data-bi="三界輿圖|Realms">三界輿圖</span>：</span>
           <button class="map-mini-btn active" data-realm="world" data-bi="🌍 凡塵列國|Earthly World">🌍 凡塵列國</button>
@@ -200,6 +208,7 @@
   <div id="game-main">
     <div id="board-area">
       <div id="sabbath-bar"></div>
+      <div id="stage-rule-pill" class="stage-rule-pill"></div>
       <div id="ai-banner" class="army-banner"></div>
       <div id="board-stage">
         <div id="cutin-banner" class="hidden"></div>

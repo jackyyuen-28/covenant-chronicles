@@ -8,6 +8,7 @@ let selectedDifficulty = 2;
 let selectedLoadout = "standard";
 let activeTheaterFilter = "all";
 let activeSearchQuery = "";
+let activePlayMode = "chronicle_ot"; // "chronicle_ot" | "chronicle_nt" | "sandbox"
 
 let userStats = {
   wonIds: [],
@@ -17,7 +18,13 @@ let userStats = {
   quizCorrect: 0,
   equippedRelics: ["r_belt", "r_breast"],
   bookmarks: {},
-  heaven: null
+  heaven: null,
+  covenantScore: 0,
+  totalScoreEarned: 0,
+  chronicleOtWon: [],
+  chronicleNtWon: [],
+  chronicleUnlocks: [],
+  foilCards: {}
 };
 
 function createDefaultHeavenState() {
@@ -42,9 +49,46 @@ function loadUserStats() {
       if (!Array.isArray(userStats.equippedRelics) || userStats.equippedRelics.length === 0) {
         userStats.equippedRelics = ["r_belt", "r_breast"];
       }
+      if (!Array.isArray(userStats.chronicleOtWon)) userStats.chronicleOtWon = [];
+      if (!Array.isArray(userStats.chronicleNtWon)) userStats.chronicleNtWon = [];
+      if (!Array.isArray(userStats.chronicleUnlocks)) userStats.chronicleUnlocks = [];
+      if (!userStats.foilCards || typeof userStats.foilCards !== "object") userStats.foilCards = {};
+      if (typeof userStats.covenantScore !== "number") userStats.covenantScore = 0;
+      if (typeof userStats.totalScoreEarned !== "number") userStats.totalScoreEarned = 0;
     }
   } catch (e) {}
   ensureHeavenState();
+}
+
+function getOtUnlockedMax() {
+  let n = 1;
+  while (n <= 60 && userStats.chronicleOtWon.includes(n)) n++;
+  return Math.min(60, n);
+}
+
+function getNtUnlockedMax() {
+  let n = 61;
+  while (n <= 120 && userStats.chronicleNtWon.includes(n)) n++;
+  return Math.min(120, n);
+}
+
+function isBattleLocked(battle) {
+  if (!battle || activePlayMode === "sandbox") return false;
+  if (activePlayMode === "chronicle_ot") return battle.id > 60 || battle.id > getOtUnlockedMax();
+  if (activePlayMode === "chronicle_nt") return battle.id < 61 || battle.id > getNtUnlockedMax();
+  return false;
+}
+
+function hasUnlock(uid, stObj = state) {
+  const mode = stObj ? stObj.playMode : activePlayMode;
+  if (mode === "sandbox") return false;
+  return Array.isArray(userStats.chronicleUnlocks) && userStats.chronicleUnlocks.includes(uid);
+}
+
+function switchPlayMode(mode) {
+  activePlayMode = mode;
+  document.querySelectorAll("#map-mode-tabs [data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+  renderWorldMapPins();
 }
 
 function saveUserStats() {
@@ -165,9 +209,15 @@ function getCurrentRank() {
 
 function updateTopRankPill() {
   const pill = document.getElementById("btn-honors-map");
-  if (!pill) return;
-  const rk = getCurrentRank();
-  pill.innerHTML = `${rk.badge} <b>${T(rk.title, rk.en)}</b> <span style="color:var(--accent)">(${userStats.wonIds.length}/120)</span>`;
+  if (pill) {
+    const rk = getCurrentRank();
+    pill.innerHTML = `${rk.badge} <b>${T(rk.title, rk.en)}</b> <span style="color:var(--accent)">(${userStats.wonIds.length}/120)</span>`;
+  }
+  const sBtn = document.getElementById("btn-score-shop");
+  if (sBtn) sBtn.textContent = `⭐ ${T("積分殿堂", "Score")}: ${userStats.covenantScore || 0}`;
+  const fBtn = document.getElementById("btn-foil-album");
+  const foilCount = Object.keys(userStats.foilCards || {}).length;
+  if (fBtn) fBtn.textContent = `🃏 ${T("聖經閃卡", "Foils")} (${foilCount}/120)`;
 }
 
 function applyLanguageToStaticUI() {
@@ -385,20 +435,38 @@ const AmbientFX = {
         this.ctx.closePath();
         this.ctx.fill();
       }
-      // 緩緩上升的時代主題微塵粒子（五經火花／福音水光／天界星光）
+      // 緩緩上升的時代主題微塵粒子（若已解鎖彩虹流光則呈現七彩聖約星輝）
       const th = state?.battle?.theater || "kingdom";
+      const useRainbow = hasUnlock("u_fx_rainbow", state);
+      const rainbowColors = ["255,215,120", "130,235,255", "145,255,175", "225,180,255", "255,170,170"];
       const moteRgb = th === "pentateuch" || th === "prophets" ? "255,198,118"
         : (th === "gospels" ? "155,240,255" : (th === "acts" ? "215,195,255" : "255,235,165"));
-      for (const m of this.motes) {
+      for (let idx = 0; idx < this.motes.length; idx++) {
+        const m = this.motes[idx];
         m.x += m.vx + Math.sin(this.t + m.ph) * 0.14;
         m.y += m.vy;
         if (m.y < -8) { m.y = ch + 8; m.x = Math.random() * cw; }
         if (m.x < 0) m.x = cw; else if (m.x > cw) m.x = 0;
         const a = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(this.t * 1.8 + m.ph));
-        this.ctx.fillStyle = `rgba(${moteRgb},${a.toFixed(2)})`;
+        const rgb = useRainbow ? rainbowColors[idx % rainbowColors.length] : moteRgb;
+        this.ctx.fillStyle = `rgba(${rgb},${a.toFixed(2)})`;
         this.ctx.beginPath();
-        this.ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        this.ctx.arc(m.x, m.y, useRainbow ? m.r * 1.2 : m.r, 0, Math.PI * 2);
         this.ctx.fill();
+      }
+
+      // 至聖金耀光環 FX（主帥腳下脈動光環）
+      if (state && !state.over && hasUnlock("u_fx_halo", state)) {
+        const k = findKing(state, "player");
+        if (k) {
+          const sqX = cw / state.cols, sqY = ch / state.rows;
+          const rad = (Math.min(sqX, sqY) * 0.42) + Math.sin(this.t * 3.2) * 3.5;
+          this.ctx.strokeStyle = "rgba(255, 232, 130, 0.72)";
+          this.ctx.lineWidth = 2.4;
+          this.ctx.beginPath();
+          this.ctx.arc((k.c + 0.5) * sqX, (k.r + 0.5) * sqY, rad, 0, Math.PI * 2);
+          this.ctx.stroke();
+        }
       }
 
       // Into-the-Breach 風格：敵軍下回合攻擊意圖預告弧線 (Enemy Intent Telegraphs)
@@ -508,7 +576,11 @@ function canStand(def, tChar) {
 function getEffectiveMov(st, p) {
   const def = PIECE_DEFS[p.type];
   let mov = def.mov;
-  if (p.side === "player") mov += getRelicBonuses().movFlat + (st?.blessingMod?.mov || 0);
+  if (p.side === "player") {
+    mov += getRelicBonuses().movFlat + (st?.blessingMod?.mov || 0);
+    if (st?.battle?.stageRule?.id === "deep_waters" && def.domain === "water") mov += 1;
+    if (hasUnlock("u_ab_swift", st)) mov += 1;
+  }
   return mov;
 }
 
@@ -705,12 +777,11 @@ function renderWorldMapPins() {
   const listEl = document.getElementById("battle-list-items");
   const q = activeSearchQuery.trim().toLowerCase();
 
-  // 左側地圖只顯示屬於該維度的關卡；右側清單搜尋時可搜全卷，未搜尋時跟隨三界切換或全卷
+  // 右側列表顯示當前遊玩模式（舊約 1-60 / 新約 61-120 / 沙盒 1-120），左側地圖再按三界篩選圖標
   const filteredList = BATTLES.filter(b => {
+    if (activePlayMode === "chronicle_ot" && b.id > 60) return false;
+    if (activePlayMode === "chronicle_nt" && b.id < 61) return false;
     if (activeTheaterFilter !== "all" && b.theater !== activeTheaterFilter) return false;
-    if (!q && activeMapRealm === "celestial" && !CELESTIAL_IDS.has(b.id)) return false;
-    if (!q && activeMapRealm === "canaan" && !isCanaanChapter(b)) return false;
-    if (!q && activeMapRealm === "world" && CELESTIAL_IDS.has(b.id)) return false;
     const h = BIBLICAL_HEROES[b.heroId];
     if (q && !(
       String(b.id) === q ||
@@ -734,11 +805,15 @@ function renderWorldMapPins() {
 
   const zoom = 1000 / mapView.w;
   const scaleInv = Math.max(0.32, 1 / Math.pow(zoom, 0.65)).toFixed(3);
+  const frontierId = activePlayMode === "chronicle_ot" ? getOtUnlockedMax() : (activePlayMode === "chronicle_nt" ? getNtUnlockedMax() : 0);
 
   pinsG.innerHTML = mapPins.map((b, idx) => {
-    const won = userStats.wonIds.includes(b.id) ? "won-pin" : "";
+    const locked = isBattleLocked(b);
+    const won = activePlayMode === "chronicle_ot" ? userStats.chronicleOtWon.includes(b.id)
+      : (activePlayMode === "chronicle_nt" ? userStats.chronicleNtWon.includes(b.id) : userStats.wonIds.includes(b.id));
+    const clsExtra = `${won ? "won-pin" : ""} ${locked ? "locked-pin" : ""} ${b.id === frontierId ? "frontier-pin" : ""}`;
     const pt = getPinCoords(b, idx);
-    return `<g class="pin th-${b.theater} ${won}" data-id="${b.id}" transform="translate(${pt.x.toFixed(1)},${pt.y.toFixed(1)})">
+    return `<g class="pin th-${b.theater} ${clsExtra}" data-id="${b.id}" transform="translate(${pt.x.toFixed(1)},${pt.y.toFixed(1)})">
       <g class="pin-inner" transform="scale(${scaleInv})">
         <circle class="pin-ring" r="7.5"/>
         <circle class="pin-dot" r="4.4"/>
@@ -747,15 +822,18 @@ function renderWorldMapPins() {
   }).join("");
 
   listEl.innerHTML = filteredList.map(b => {
-    const won = userStats.wonIds.includes(b.id);
+    const locked = isBattleLocked(b);
+    const won = activePlayMode === "chronicle_ot" ? userStats.chronicleOtWon.includes(b.id)
+      : (activePlayMode === "chronicle_nt" ? userStats.chronicleNtWon.includes(b.id) : userStats.wonIds.includes(b.id));
     const hero = BIBLICAL_HEROES[b.heroId];
     const titleDisplay = langMode === "en" ? b.nameEn : b.nameZh;
     const subEn = langMode === "bi" ? `<div class="bl-en">${b.nameEn} · ${b.enRef}</div>` : "";
     const realmTag = CELESTIAL_IDS.has(b.id) ? "✨ " : "";
-    return `<button class="bl-item" data-id="${b.id}">
+    const statusIcon = locked ? "🔒 " : (won ? "✅ " : "");
+    return `<button class="bl-item ${locked ? "locked" : ""}" data-id="${b.id}">
       <span class="bl-idx">#${String(b.id).padStart(3, "0")}</span>
       <div class="bl-main">
-        <div class="bl-name">${won ? "✅ " : ""}${realmTag}${titleDisplay}</div>
+        <div class="bl-name">${statusIcon}${realmTag}${titleDisplay}</div>
         ${subEn}
         <div class="bl-meta">👑 ${T(hero.name, hero.enName)} vs ${T(b.foeZh, b.foeEn)}</div>
       </div>
@@ -806,7 +884,11 @@ function renderWorldMapPins() {
       hoverCard.style.top = y + "px";
     });
     pin.addEventListener("mouseleave", () => hoverCard.classList.remove("visible"));
-    pin.addEventListener("click", () => { if (!mapDragMoved) openBriefing(b); });
+    pin.addEventListener("click", () => {
+      if (mapDragMoved) return;
+      if (isBattleLocked(b)) promptLockedChapter(b);
+      else openBriefing(b);
+    });
   });
 
   listEl.querySelectorAll(".bl-item").forEach(btn => {
@@ -820,8 +902,24 @@ function renderWorldMapPins() {
       const p = pinsG.querySelector(`.pin[data-id="${id}"]`);
       if (p) p.classList.remove("lit");
     });
-    btn.addEventListener("click", () => openBriefing(b));
+    btn.addEventListener("click", () => {
+      if (isBattleLocked(b)) promptLockedChapter(b);
+      else openBriefing(b);
+    });
   });
+}
+
+function promptLockedChapter(battle) {
+  const frontier = battle.id <= 60 ? getOtUnlockedMax() : getNtUnlockedMax();
+  const nextB = BATTLES.find(x => x.id === frontier);
+  openModal(`
+    <h2>🔒 ${T("正傳章節尚未解鎖", "Chronicle Chapter Locked")}</h2>
+    <p>${T(`在正傳順序挑戰模式中，請先完成前序章節（目前進度：第 #${frontier} 卷）方可進入 #${battle.id}《${battle.nameZh}》！\n若想自由體驗任意關卡，亦可切換至「沙盒自由模式」。`, `In Chronicle Mode, chapters unlock in Biblical order (current frontier: #${frontier}). Clear #${frontier} first, or switch to Sandbox Mode to try any stage freely!`)}</p>
+  `, [
+    ...(nextB ? [{ label: `⚔️ ${T(`前往第 #${frontier} 卷`, `Go to #${frontier}`)}`, onClick: () => { closeModal(); openBriefing(nextB); } }] : []),
+    { label: `🏜️ ${T("切換沙盒模式自由遊玩", "Switch to Sandbox Mode")}`, cls: "ghost", onClick: () => { closeModal(); switchPlayMode("sandbox"); openBriefing(battle); } },
+    { label: T("關閉", "Close"), cls: "ghost", onClick: closeModal }
+  ]);
 }
 
 /* ============ 5. 畫面二：聖幕帷幄與經卷歷史序幕 ============ */
@@ -949,6 +1047,7 @@ function openBriefing(battle) {
             <h3>🗺️ ${T("戰場地形與勝利目標", "Battlefield & Objectives")} (${battle.rows}×${battle.cols})</h3>
             <div class="mini-preview-wrap">
               <div class="mini-board-grid" style="grid-template-columns:repeat(${battle.cols}, 23px)">${miniCells}</div>
+              ${battle.stageRule ? `<div style="width:100%;font-size:11.5px;color:#8ee5ff;background:rgba(14,32,48,.7);padding:6px 10px;border-radius:5px;border:1px solid #35678a">${battle.stageRule.icon} <b>${T(battle.stageRule.nameZh, battle.stageRule.nameEn)}：</b>${T(battle.stageRule.descZh, battle.stageRule.enDesc)}</div>` : ""}
               <div style="width:100%;font-size:12px;color:var(--text);white-space:pre-line;background:rgba(0,0,0,.32);padding:9px 11px;border-radius:5px;border:1px solid var(--line)">${langMode==="en" ? battle.objective.textEn : (langMode==="zh" ? battle.objective.textZh : battle.objective.textZh + "\n" + battle.objective.textEn)}</div>
             </div>
           </div>
@@ -1062,16 +1161,19 @@ function startBattle(battle) {
   const bCopy = JSON.parse(JSON.stringify(battle));
   const rb = getRelicBonuses();
 
+  const extraFaith = activePlayMode !== "sandbox" && hasUnlock("u_ab_faith", { playMode: activePlayMode }) ? 2 : 0;
   state = {
     battle: bCopy,
+    playMode: activePlayMode,
     rows: bCopy.rows,
     cols: bCopy.cols,
     board: Array.from({ length: bCopy.rows }, () => Array(bCopy.cols).fill(null)),
     turn: "player",
     turnNum: 1,
-    faith: Math.min(10, (selectedLoadout === "faith" ? 7 : 4) + rb.faithStart),
+    faith: Math.min(10, (selectedLoadout === "faith" ? 7 : 4) + rb.faithStart + extraFaith),
     heroSkillUsed: false,
     duelUsed: false,
+    leaderGraceSave: activePlayMode !== "sandbox" && hasUnlock("u_ab_grace", { playMode: activePlayMode }),
     extraTurnPending: false,
     showThreat: false,
     pendingSkillUnit: null,
@@ -1090,12 +1192,41 @@ function startBattle(battle) {
     busy: false
   };
 
-  for (const u of bCopy.player) state.board[u.r][u.c] = spawnUnit(u, "player", selectedDifficulty, rb);
+  for (const u of bCopy.player) {
+    const unit = spawnUnit(u, "player", selectedDifficulty, rb);
+    if (bCopy.stageRule?.id === "celestial_wings" && PIECE_DEFS[unit.type]?.domain === "air") unit.entrenched = true;
+    state.board[u.r][u.c] = unit;
+  }
   for (const u of bCopy.ai) state.board[u.r][u.c] = spawnUnit(u, "ai", selectedDifficulty, rb);
 
-  document.getElementById("game-title").textContent = `📜 #${bCopy.id} ${T(bCopy.nameZh, bCopy.nameEn)}`;
+  // 正傳積分殿堂：部署解鎖的特殊增援兵種
+  if (state.playMode !== "sandbox") {
+    const bonusTypes = [];
+    if (hasUnlock("u_unit_chariot", state)) bonusTypes.push("armoredtrain");
+    if (hasUnlock("u_unit_seraph", state)) bonusTypes.push("kamikaze");
+    if (hasUnlock("u_unit_pillar", state)) bonusTypes.push("bomber");
+    const king = findKing(state, "player");
+    if (king && bonusTypes.length) {
+      for (const bt of bonusTypes) {
+        let placed = false;
+        for (const [dr, dc] of [[-1,0],[0,-1],[0,1],[1,0],[-1,-1],[-1,1],[1,-1],[1,1],[-2,0],[0,-2],[0,2]]) {
+          const nr = king.r + dr, nc = king.c + dc;
+          if (inBounds(state, nr, nc) && !state.board[nr][nc] && canStand(PIECE_DEFS[bt], terrAt(state, nr, nc))) {
+            state.board[nr][nc] = spawnUnit(P(bt, nr, nc), "player", selectedDifficulty, rb);
+            placed = true;
+            break;
+          }
+        }
+        if (placed) addLog(`⭐ ${T(`積分殿堂增援【${PIECE_DEFS[bt].name}】已進駐陣前！`, `Score Reinforcement [${PIECE_DEFS[bt].en}] deployed!`)}`, "good");
+      }
+    }
+  }
+
+  const modeBadge = state.playMode === "sandbox" ? T("沙盒模式", "Sandbox") : (state.playMode === "chronicle_nt" ? T("新約正傳", "NT Chronicle") : T("舊約正傳", "OT Chronicle"));
+  document.getElementById("game-title").textContent = `📜 [${modeBadge}] #${bCopy.id} ${T(bCopy.nameZh, bCopy.nameEn)}`;
   document.getElementById("battle-log").innerHTML = "";
   addLog(`🕯️ ${T(bCopy.ref, bCopy.enRef)}：「${langMode === "en" ? bCopy.quoteEn : bCopy.quoteZh}」`, "good");
+  if (bCopy.stageRule) addLog(`${bCopy.stageRule.icon} ${T(`本關聖地規則【${bCopy.stageRule.nameZh}】：${bCopy.stageRule.descZh}`, `Stage Rule [${bCopy.stageRule.nameEn}]: ${bCopy.stageRule.enDesc}`)}`, "cap");
   addLog(`⚔️ ${T(BIBLICAL_HEROES[bCopy.heroId].name, BIBLICAL_HEROES[bCopy.heroId].enName)} vs ${T(bCopy.foeZh, bCopy.foeEn)}！`, "cap");
 
   buildBoard();
@@ -1438,6 +1569,7 @@ function calcDamage(st, att, defUnit, mult = 1.0, ignoreDefPct = 0, rollCrit = t
   const dayIdx = (st.turnNum - 1) % 7;
 
   let rawAtk = att.atk * (1 + getHeroAuraBonus(st, att));
+  if (st.battle?.stageRule?.id === "night_torch" && att.side === "player" && st.turnNum <= 2) rawAtk *= 1.20;
   if (att.morale === 100) rawAtk *= 1.18; // 聖靈熱忱 Holy Zeal (滿士氣+18%攻)
   else if (att.morale >= 85) rawAtk *= 1.12;
   else if (att.morale < 35) rawAtk *= 0.85;
@@ -1450,8 +1582,10 @@ function calcDamage(st, att, defUnit, mult = 1.0, ignoreDefPct = 0, rollCrit = t
   const hasCombo = flankers.length > 0;
   if (hasCombo) rawAtk *= (1.25 + (rb.comboPct || 0) + (att.side === "player" ? (st.blessingMod?.combo || 0) : 0));
 
-  const tDef = TERRAIN[terrAt(st, defUnit.r, defUnit.c)]?.def || 0;
+  const defTerrChar = terrAt(st, defUnit.r, defUnit.c);
+  const tDef = TERRAIN[defTerrChar]?.def || 0;
   let effectiveDef = defUnit.def * (1 + tDef / 100) * (1 - ignoreDefPct);
+  if (st.battle?.stageRule?.id === "kishon_mud" && defUnit.side === "ai" && defTerrChar === "g") effectiveDef *= 0.75;
   if (defUnit.morale === 100) effectiveDef *= 1.18;
   else if (defUnit.morale < 35) effectiveDef *= 0.75;
 
@@ -1517,6 +1651,10 @@ async function executeAttack(att, tr, tc, mult = 1.0, ignoreDef = 0) {
   }
 
   VFX.addSlash(tr, tc, calc.isCrit ? "#ff6b6b" : "#fff2b0");
+  if (calc.isCrit && hasUnlock("u_fx_wings", st)) {
+    VFX.addRing(tr, tc, "#ffe688", 54);
+    VFX.addRing(tr, tc, "#8ee5ff", 34);
+  }
   if (calc.isCrit || finalDmg >= 55 || target.hp - finalDmg <= 0) triggerBoardShake();
   target.hp = Math.max(0, target.hp - finalDmg);
   const rb = att.side === "player" ? getRelicBonuses() : { moraleDrain: 0 };
@@ -1570,6 +1708,15 @@ async function executeAttack(att, tr, tc, mult = 1.0, ignoreDef = 0) {
       const cDmg = cBlocked ? Math.max(5, Math.round(counterCalc.dmg * 0.45)) : counterCalc.dmg;
       if (cBlocked) att.entrenched = false;
       att.hp = Math.max(0, att.hp - cDmg);
+      if (att.hp <= 0 && attDef.isKing && st.leaderGraceSave) {
+        st.leaderGraceSave = false;
+        att.hp = 30;
+        att.entrenched = true;
+        BiblicalAudio.playMiracleChime();
+        VFX.addRing(att.r, att.c, "#ffe688", 48);
+        VFX.addText(att.r, att.c, "🛡️天使護航!", "#ffe688", 16);
+        addLog(`🛡️ 【天使免死護航】主帥蒙主保守僅損至 30 HP 並獲神聖護盾！`, "good");
+      }
       VFX.addSlash(att.r, att.c, "#ff9999");
       VFX.addText(att.r, att.c, `還擊 -${cDmg}`, "#ff9494", 13);
       if (att.hp <= 0) {
@@ -2065,6 +2212,15 @@ async function runAiTurn() {
         const finalDmg = blocked ? Math.max(6, Math.round(calc.dmg * 0.45)) : calc.dmg;
         if (blocked) defTarget.entrenched = false;
         defTarget.hp = Math.max(0, defTarget.hp - finalDmg);
+        if (defTarget.hp <= 0 && PIECE_DEFS[defTarget.type]?.isKing && st.leaderGraceSave) {
+          st.leaderGraceSave = false;
+          defTarget.hp = 30;
+          defTarget.entrenched = true;
+          BiblicalAudio.playMiracleChime();
+          VFX.addRing(tgt.r, tgt.c, "#ffe688", 48);
+          VFX.addText(tgt.r, tgt.c, "🛡️天使護航!", "#ffe688", 16);
+          addLog(`🛡️ 【天使免死護航】主帥蒙主保守僅損至 30 HP 並獲神聖護盾！`, "good");
+        }
         VFX.addSlash(tgt.r, tgt.c, "#ff7878");
         VFX.addText(tgt.r, tgt.c, `-${finalDmg}${blocked ? " 🛡️" : ""}`, "#ff8484");
         addLog(`⚠️ 敵方「${T(PIECE_DEFS[ai.type].name, PIECE_DEFS[ai.type].en)}」攻擊我方「${T(PIECE_DEFS[defTarget.type].name, PIECE_DEFS[defTarget.type].en)}」(-${finalDmg} HP)！`, "warn");
@@ -2091,6 +2247,7 @@ async function runAiTurn() {
     u.hasMoved = false; u.hasActed = false;
     const t = TERRAIN[terrAt(st, u.r, u.c)];
     let heal = (t?.heal || 0) + rb.regen + (st.blessingMod?.regen || 0);
+    if (st.battle?.stageRule?.id === "desert_endurance" && (terrAt(st, u.r, u.c) === "s" || terrAt(st, u.r, u.c) === "c")) heal += 10;
     if (dayIdx === 2 && (terrAt(st, u.r, u.c) === "f" || terrAt(st, u.r, u.c) === ".")) heal += 8;
     if (dayIdx === 6) {
       heal += 18;
@@ -2103,13 +2260,20 @@ async function runAiTurn() {
     if (dayIdx === 3) u.morale = Math.min(100, u.morale + 10);
   }
 
+  // 祭壇聖火膏抹規則
+  if (st.battle?.stageRule?.id === "sacred_altar" && piecesOf(st, "player").some(u => terrAt(st, u.r, u.c) === "a")) {
+    st.faith = Math.min(10, st.faith + 1);
+    addLog(`🕯️ 【聖壇香火膏抹】駐守祭壇額外 +1 信心！`, "good");
+  }
+
   // 五餅二魚補給隊被動光環
+  const supHealAmt = st.battle?.stageRule?.id === "loaves_grace" ? 36 : 25;
   for (const sup of piecesOf(st, "player").filter(x => x.type === "transport")) {
     for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
       const nr = sup.r + dr, nc = sup.c + dc;
       if (inBounds(st, nr, nc) && st.board[nr][nc]?.side === "player") {
         const a = st.board[nr][nc];
-        a.hp = Math.min(a.maxHp, a.hp + 25);
+        a.hp = Math.min(a.maxHp, a.hp + supHealAmt);
       }
     }
   }
@@ -2210,25 +2374,71 @@ function endGame(isWin, reason) {
   else BiblicalAudio.playHarpChord([293.66, 261.63, 220], 0.12);
 
   const b = state.battle;
+  const mode = state.playMode || "chronicle_ot";
+  const isSandbox = (mode === "sandbox");
   let resNote = "";
+  let foilRevealHtml = "";
   const h = ensureHeavenState();
-  if (isWin) {
-    const firstWin = !userStats.wonIds.includes(b.id);
-    if (firstWin) userStats.wonIds.push(b.id);
-    const gGain = (firstWin ? 25 : 10) + (state.blessingMod?.gloryBonus || 0);
-    const sGain = firstWin ? 20 : 8, fGain = firstWin ? 10 : 5;
+
+  if (isSandbox) {
+    resNote = isWin
+      ? `<div style="margin:6px 0;padding:8px 12px;border-radius:6px;background:rgba(95,70,40,0.28);border:1px solid #8a6a38;color:#ffe699;font-size:12px">🏜️ ${T("沙盒自由模式破關！如需累積正傳積分、解鎖特殊能力/特效與收集 Gustave Doré 聖經閃卡，請切換至「舊約正傳 / 新約正傳」順序挑戰。", "Sandbox stage cleared! Play OT or NT Chronicle Mode to earn Score, Unlockables & Foil Cards.")}</div>`
+      : "";
+  } else if (isWin) {
+    const firstGlobal = !userStats.wonIds.includes(b.id);
+    if (firstGlobal) userStats.wonIds.push(b.id);
+    const listTarget = b.id <= 60 ? userStats.chronicleOtWon : userStats.chronicleNtWon;
+    const firstModeWin = !listTarget.includes(b.id);
+    if (firstModeWin) listTarget.push(b.id);
+
+    // 計算正傳模式分數與閃卡稀有度
+    const diffMult = selectedDifficulty === 3 ? 1.75 : (selectedDifficulty === 2 ? 1.35 : 1.0);
+    const speedBonus = Math.max(0, (12 - state.turnNum) * 14);
+    const survBonus = piecesOf(state, "player").length * 15;
+    const rawScore = 100 + (firstModeWin ? 60 : 0) + speedBonus + survBonus;
+    const earnedScore = Math.round(rawScore * diffMult);
+    userStats.covenantScore = (userStats.covenantScore || 0) + earnedScore;
+    userStats.totalScoreEarned = (userStats.totalScoreEarned || 0) + earnedScore;
+
+    const rarity = (earnedScore >= 320 || selectedDifficulty === 3) ? "gold" : (earnedScore >= 210 || selectedDifficulty === 2 ? "silver" : "bronze");
+    const rarMult = { bronze: 1, silver: 2, gold: 3 };
+    const prevFoil = userStats.foilCards[b.id];
+    if (!prevFoil || rarMult[rarity] > (rarMult[prevFoil.rarity] || 0) || earnedScore > (prevFoil.bestScore || 0)) {
+      userStats.foilCards[b.id] = {
+        rarity: (!prevFoil || rarMult[rarity] >= (rarMult[prevFoil.rarity] || 0)) ? rarity : prevFoil.rarity,
+        bestScore: Math.max(earnedScore, prevFoil?.bestScore || 0)
+      };
+    }
+
+    const gGain = (firstGlobal ? 25 : 10) + (state.blessingMod?.gloryBonus || 0);
+    const sGain = firstGlobal ? 20 : 8, fGain = firstGlobal ? 10 : 5;
     h.glory += gGain; h.stone += sGain; h.fruit += fGain;
     saveUserStats();
     updateTopRankPill();
+    renderWorldMapPins();
+
     resNote = `<div style="margin:6px 0;padding:8px 12px;border-radius:6px;background:rgba(130,100,255,0.16);border:1px solid #7f63bd;color:#ffe688;font-size:12px;line-height:1.55">
-      🏛️ ${T("天國聖城建設資源獲得", "Heaven Resources")}: ✨+${gGain} ${T("榮耀", "Glory")} · 💎+${sGain} ${T("寶石", "Gemstone")} · 🌿+${fGain} ${T("生命果", "Fruit")}`;
+      ⭐ ${T("正傳得分", "Chronicle Score")}: <b>+${earnedScore}</b>（${T("累計可用積分", "Balance")}: ${userStats.covenantScore}）<br>
+      🏛️ ${T("天國聖城資源", "Heaven")}: ✨+${gGain} ${T("榮耀", "Glory")} · 💎+${sGain} ${T("寶石", "Gemstone")} · 🌿+${fGain} ${T("生命果", "Fruit")}`;
     const nxtRelic = RELICS.find(r => userStats.wonIds.length < r.need);
     if (nxtRelic) {
-      resNote += `<br>👑 ${T(`再完成 ${nxtRelic.need - userStats.wonIds.length} 卷戰役即可解鎖聖物【${nxtRelic.icon} ${nxtRelic.name}】！`, `${nxtRelic.need - userStats.wonIds.length} more win(s) to unlock ${nxtRelic.en}!`)}`;
+      resNote += `<br>👑 ${T(`再完成 ${nxtRelic.need - userStats.wonIds.length} 卷解鎖聖物【${nxtRelic.icon} ${nxtRelic.name}】`, `${nxtRelic.need - userStats.wonIds.length} more win(s) to unlock ${nxtRelic.en}`)}`;
     }
     resNote += `</div>`;
+
+    if (typeof getFoilArtForBattle === "function") {
+      const art = getFoilArtForBattle(b);
+      const rLbl = rarity === "gold" ? "👑 金耀閃卡 GOLD" : (rarity === "silver" ? "💠 銀輝閃卡 SILVER" : "🥉 古銅閃卡 BRONZE");
+      foilRevealHtml = `<div class="foil-card collected rarity-${rarity} foil-mini-reveal">
+        <div class="foil-art-wrap">
+          <span class="foil-badge">${rLbl}</span>
+          <img src="${art.url}" alt="${b.nameEn}" onerror="this.onerror=null;this.src='${art.fallback}'">
+        </div>
+        <div style="font-size:11.5px;font-weight:800;color:#ffe688;text-align:center">🃏 #${b.id} ${T(art.titleZh, art.titleEn)}</div>
+        <div style="font-size:9.5px;color:var(--dim);text-align:center">${art.credit}</div>
+      </div>`;
+    }
   } else {
-    // 敗不餒恩典保底 (Hades-style Grace Progression)
     const gCons = Math.max(4, (state.captured?.player?.length || 0) * 4);
     const sCons = Math.max(3, (state.captured?.player?.length || 0) * 3);
     h.glory += gCons; h.stone += sCons;
@@ -2239,10 +2449,12 @@ function endGame(isWin, reason) {
   }
 
   const nextBattle = BATTLES.find(x => x.id === b.id + 1);
+  const allowNext = nextBattle && (!isBattleLocked(nextBattle) || isWin);
   openModal(`
-    <div class="result-big ${isWin ? "win" : "lose"}">${isWin ? T("哈利路亞 · 信心得勝", "VICTORY IN FAITH") : T("曠野磨練 · 重新得力", "TRY AGAIN")}</div>
+    <div class="result-big ${isWin ? "win" : "lose"}">${isSandbox ? (isWin ? T("🏜️ 沙盒自由模式 · 破關勝利", "SANDBOX VICTORY") : T("沙盒挑戰 · 再接再厲", "SANDBOX DEFEAT")) : (isWin ? T("哈利路亞 · 信心得勝", "VICTORY IN FAITH") : T("曠野磨練 · 重新得力", "TRY AGAIN"))}</div>
     <h2>📜 #${b.id} ${T(b.nameZh, b.nameEn)}（${T(b.ref, b.enRef)}）</h2>
     <p style="color:#ffe180;font-weight:700">${reason}</p>
+    ${foilRevealHtml}
     ${resNote}
     <div class="scripture-quote-banner">
       「${b.quoteZh}」
@@ -2250,12 +2462,14 @@ function endGame(isWin, reason) {
       <small>—— ${T(b.ref, b.enRef)}</small>
     </div>
   `, [
-    ...(isWin ? [{ label: `🖼️ ${T("下載見證卡 PNG", "Save Witness Card")}`, cls: "ghost", onClick: () => exportWitnessCard(b) }] : []),
-    { label: `✨ ${T("庇哩亞尋寶問答", "Berean Treasure")}`, cls: "ghost", onClick: () => { closeModal(); triggerBibleQuiz(true); } },
-    { label: `🏛️ ${T("天堂建造模式", "Heaven Builder")}`, cls: "ghost", onClick: () => { closeModal(); openHeavenBuilder(); } },
+    ...(!isSandbox && isWin ? [{ label: `⭐ ${T("積分殿堂", "Score Shop")}`, cls: "ghost", onClick: () => { closeModal(); showScoreShopModal(); } }] : []),
+    ...(!isSandbox && isWin ? [{ label: `🃏 ${T("聖經閃卡冊", "Foil Album")}`, cls: "ghost", onClick: () => { closeModal(); showFoilAlbumModal(); } }] : []),
+    ...(isWin ? [{ label: `🖼️ ${T("見證卡 PNG", "Witness Card")}`, cls: "ghost", onClick: () => exportWitnessCard(b) }] : []),
+    { label: `✨ ${T("庇哩亞尋寶", "Berean Quiz")}`, cls: "ghost", onClick: () => { closeModal(); triggerBibleQuiz(true); } },
+    { label: `🏛️ ${T("天堂建造", "Heaven")}`, cls: "ghost", onClick: () => { closeModal(); openHeavenBuilder(); } },
     { label: `↻ ${T("重戰本篇", "Replay")}`, cls: "ghost", onClick: () => { closeModal(); startBattle(b); } },
-    ...(nextBattle ? [{ label: `➡️ ${T("下一篇", "Next")}: #${nextBattle.id}`, onClick: () => { closeModal(); openBriefing(nextBattle); } }] : []),
-    { label: `🗺 ${T("返回全景地圖", "World Map")}`, cls: "ghost", onClick: () => { closeModal(); renderWorldMapPins(); showScreen("screen-map"); } }
+    ...(allowNext ? [{ label: `➡️ ${T("下一篇", "Next")}: #${nextBattle.id}`, onClick: () => { closeModal(); openBriefing(nextBattle); } }] : []),
+    { label: `🗺 ${T("返回大地圖", "World Map")}`, cls: "ghost", onClick: () => { closeModal(); renderWorldMapPins(); showScreen("screen-map"); } }
   ]);
 }
 
@@ -2272,6 +2486,12 @@ function updateAllPanels() {
     <span><b>🗓️ ${T(`第 ${st.turnNum} 回合`, `Turn ${st.turnNum}`)}（${T(dayInfo.name, dayInfo.en)}）</b></span>
     <span style="color:#ffe180">${T(dayInfo.desc, dayInfo.enDesc)}</span>
   `;
+
+  const rulePill = document.getElementById("stage-rule-pill");
+  if (rulePill && st.battle.stageRule) {
+    const sr = st.battle.stageRule;
+    rulePill.innerHTML = `${sr.icon} <b>${T(sr.nameZh, sr.nameEn)}：</b>${T(sr.descZh, sr.enDesc)}`;
+  }
 
   const ti = document.getElementById("turn-indicator");
   ti.className = st.turn === "player" ? "you" : "foe";
@@ -2548,6 +2768,16 @@ function initEvents() {
   document.getElementById("btn-heroes-map").addEventListener("click", showHeroesModal);
   const btnBonds = document.getElementById("btn-bonds-map");
   if (btnBonds) btnBonds.addEventListener("click", showBondsModal);
+  const btnScoreShop = document.getElementById("btn-score-shop");
+  if (btnScoreShop) btnScoreShop.addEventListener("click", showScoreShopModal);
+  const btnFoilAlbum = document.getElementById("btn-foil-album");
+  if (btnFoilAlbum) btnFoilAlbum.addEventListener("click", () => showFoilAlbumModal("all"));
+  document.querySelectorAll("#map-mode-tabs [data-mode]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      BiblicalAudio.playHarpNote(523.25, 0.25);
+      switchPlayMode(btn.dataset.mode);
+    });
+  });
   document.getElementById("btn-relics-map").addEventListener("click", showRelicsModal);
   document.getElementById("btn-honors-map").addEventListener("click", showHonorsModal);
   document.getElementById("btn-saves-map").addEventListener("click", showBookmarksModal);
@@ -2707,18 +2937,32 @@ function initEvents() {
     }
   });
 
+  const applyMiracleBonus = () => {
+    if (!state) return;
+    if (state.battle?.stageRule?.id === "praise_resonance") {
+      for (const ally of piecesOf(state, "player")) { ally.morale = 100; VFX.addText(ally.r, ally.c, "🎵士氣100", "#ffe688", 11); }
+      addLog("🎵 【讚美神蹟迴響】全軍士氣補滿至 100！", "good");
+    }
+    if (hasUnlock("u_fx_wings", state)) {
+      const k = findKing(state, "player");
+      if (k) { VFX.addRing(k.r, k.c, "#ffe688", 64); VFX.addRing(k.r, k.c, "#8ee5ff", 44); }
+    }
+  };
+
   // 四大神蹟
   document.getElementById("btn-miracle-manna").addEventListener("click", () => {
     const cost = Math.max(1, 3 - getRelicBonuses().miracleDisc);
     if (!state || state.turn !== "player" || state.faith < cost) return;
     BiblicalAudio.playMiracleChime(); saveSnapshot(); state.faith -= cost;
     userStats.miraclesUsed++; saveUserStats();
-    showCutIn(`🍞 ${T("神蹟：嗎哪與五餅二魚", "Miracle: Manna & Loaves")}`, T("全軍回復 +30 HP 並蒙神聖護盾保守！", "All allies +30 HP & Divine Shield!"), "assets/tile-altar.jpg");
+    const healAmt = state.battle?.stageRule?.id === "loaves_grace" ? 42 : 30;
+    showCutIn(`🍞 ${T("神蹟：嗎哪與五餅二魚", "Miracle: Manna & Loaves")}`, T(`全軍回復 +${healAmt} HP 並蒙神聖護盾保守！`, `All allies +${healAmt} HP & Divine Shield!`), "assets/tile-altar.jpg");
     for (const p of piecesOf(state, "player")) {
-      p.entrenched = true; p.hp = Math.min(p.maxHp, p.hp + 30);
-      VFX.addParticles(p.r, p.c, "#72f59a", 10); VFX.addText(p.r, p.c, "+30 🛡️", "#72f59a");
+      p.entrenched = true; p.hp = Math.min(p.maxHp, p.hp + healAmt);
+      VFX.addParticles(p.r, p.c, "#72f59a", 10); VFX.addText(p.r, p.c, `+${healAmt} 🛡️`, "#72f59a");
     }
-    addLog("🍞 【神蹟：嗎哪與五餅二魚】全軍回血 +30 HP 並獲神聖護盾！", "good");
+    addLog(`🍞 【神蹟：嗎哪與五餅二魚】全軍回血 +${healAmt} HP 並獲神聖護盾！`, "good");
+    applyMiracleBonus();
     buildBoard(); updateAllPanels();
   });
 
@@ -2735,6 +2979,7 @@ function initEvents() {
     state.battle.terrain = rows.map(r => r.join(""));
     for (const f of piecesOf(state, "ai")) { f.def = Math.max(5, f.def - 6); VFX.addRing(f.r, f.c, "#68d8f5"); }
     addLog("🌊 【神蹟：分開紅海約旦河】水域化為乾地走廊(b)，敵軍防禦下降！", "good");
+    applyMiracleBonus();
     buildBoard(); updateAllPanels();
   });
 
@@ -2754,6 +2999,7 @@ function initEvents() {
       VFX.addText(f.r, f.c, "士氣-30!", "#ffe688");
     }
     addLog("📯 【神蹟：耶利哥吹角震牆】城牆塌陷、敵軍護盾碎裂、士氣驟降！", "good");
+    applyMiracleBonus();
     buildBoard(); updateAllPanels();
   });
 
@@ -2763,10 +3009,60 @@ function initEvents() {
     BiblicalAudio.playMiracleChime(); saveSnapshot(); state.faith -= cost;
     state.extraTurnPending = true;
     showCutIn(`☀️ ${T("神蹟：亞雅崙日頭停留", "Miracle: Sun Stand Still")}`, T("日月止住，主為聖約百姓爭戰！連續行動兩回合！", "Extra full turn granted to your Covenant host!"), "assets/cover-art.jpg");
+    applyMiracleBonus();
     userStats.miraclesUsed++; saveUserStats();
     addLog("☀️ 【神蹟：亞雅崙日頭停留】我方將獲得連續行動兩回合！", "good");
     updateAllPanels();
   });
+}
+
+function runPlayabilitySelfAudit() {
+  const fails = [];
+  for (const b of BATTLES) {
+    if (!b.player?.length || !b.ai?.length) { fails.push(`${b.id}:empty`); continue; }
+    if (b.objective?.kind === "evacuate" && b.player.length < 2) { fails.push(`${b.id}:evac<2`); continue; }
+    const occ = new Set();
+    let badSpawn = false;
+    for (const u of [...b.player, ...b.ai]) {
+      const k = `${u.r},${u.c}`;
+      if (u.r < 0 || u.r >= b.rows || u.c < 0 || u.c >= b.cols || occ.has(k) || !canStand(PIECE_DEFS[u.type], b.terrain[u.r][u.c])) {
+        badSpawn = true; break;
+      }
+      occ.add(k);
+    }
+    if (badSpawn) { fails.push(`${b.id}:spawn`); continue; }
+    const lead = b.player[0], ld = PIECE_DEFS[lead.type];
+    const vis = Array.from({ length: b.rows }, () => Array(b.cols).fill(false));
+    const q = [[lead.r, lead.c]];
+    vis[lead.r][lead.c] = true;
+    while (q.length) {
+      const [cr, cc] = q.shift();
+      for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+        const nr = cr + dr, nc = cc + dc;
+        if (nr >= 0 && nr < b.rows && nc >= 0 && nc < b.cols && !vis[nr][nc] && canStand(ld, b.terrain[nr][nc])) {
+          vis[nr][nc] = true; q.push([nr, nc]);
+        }
+      }
+    }
+    if (!vis[b.ai[0].r][b.ai[0].c]) { fails.push(`${b.id}:ai`); continue; }
+    if (b.objective?.kind === "capture") {
+      let hasF = false, reachF = false;
+      for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++) {
+        if (b.terrain[r][c] === "F") { hasF = true; if (vis[r][c]) reachF = true; }
+      }
+      if (!hasF || !reachF) { fails.push(`${b.id}:cap`); continue; }
+    }
+    if (b.objective?.kind === "breakthrough" || b.objective?.kind === "evacuate") {
+      const e = b.targetEdge || "north";
+      let reachE = false;
+      for (let r = 0; r < b.rows; r++) for (let c = 0; c < b.cols; c++) {
+        const atE = e === "east" ? c === b.cols - 1 : (e === "west" ? c === 0 : (e === "south" ? r === b.rows - 1 : r === 0));
+        if (atE && vis[r][c]) reachE = true;
+      }
+      if (!reachE) fails.push(`${b.id}:edge`);
+    }
+  }
+  document.body.dataset.bfsAudit = fails.length ? `FAIL:${fails.join(",")}` : `${BATTLES.length}/120 PASS`;
 }
 
 loadUserStats();
@@ -2775,6 +3071,7 @@ renderWorldMapPins();
 if (typeof renderRegionalMapBackdrops === "function") renderRegionalMapBackdrops();
 initEvents();
 BiblicalAudio.bindAutoUnlock();
+runPlayabilitySelfAudit();
 
 /* ============ 16. 下一待命單位切換 & 天堂建造模式 (New Jerusalem Builder) ============ */
 function cycleNextReadyUnit() {
@@ -3036,4 +3333,102 @@ function exportWitnessCard(battle) {
     a.href = cv.toDataURL("image/png");
     a.click();
   } catch (e) {}
+}
+
+/* ============ 18. 正傳積分殿堂與免版權聖經閃卡冊 ============ */
+function showScoreShopModal() {
+  BiblicalAudio.playMiracleChime();
+  const catNames = { fx: T("✨ 視覺特效", "FX"), unit: T("🐎 特殊兵種增援", "Units"), ability: T("🛡️ 戰役特殊能力", "Abilities") };
+  const items = (typeof CHRONICLE_UNLOCKS !== "undefined" ? CHRONICLE_UNLOCKS : []).map(u => {
+    const owned = userStats.chronicleUnlocks.includes(u.id);
+    const canAfford = (userStats.covenantScore || 0) >= u.cost;
+    return `<div class="unlock-card ${owned ? "owned" : ""}">
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+          <b style="color:#ffe688;font-size:13.5px">${u.icon} ${T(u.name, u.en)}</b>
+          <span style="font-size:10px;color:#8ee5ff">${catNames[u.cat] || ""}</span>
+        </div>
+        <div style="font-size:11.5px;color:#e8dec8;margin-top:4px;line-height:1.45">${T(u.desc, u.enDesc)}</div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+        <span style="color:#ffe180;font-weight:800;font-size:12px">⭐ ${u.cost} ${T("積分", "Pts")}</span>
+        ${owned
+          ? `<span style="color:#72f59a;font-weight:800;font-size:12px">✅ ${T("已永久解鎖", "Unlocked")}</span>`
+          : `<button class="btn sm unlock-buy-btn" data-uid="${u.id}" ${canAfford ? "" : "disabled"}>${canAfford ? T("兌換解鎖", "Unlock") : T("積分不足", "Need Pts")}</button>`}
+      </div>
+    </div>`;
+  }).join("");
+
+  openModal(`
+    <h2>⭐ ${T("正傳積分殿堂 · 特殊能力/兵種/特效解鎖", "Chronicle Score Sanctuary")}</h2>
+    <p style="font-size:12.5px;color:#ffe180">${T(`目前可用聖約積分：`, `Available Score: `)}<b style="font-size:16px">${userStats.covenantScore || 0}</b> ｜ ${T("僅於「舊約正傳 / 新約正傳」通關獲得積分並生效！", "Earned & active in OT / NT Chronicle Modes.")}</p>
+    <div class="unlock-grid">${items}</div>
+  `, [{ label: T("關閉", "Close"), onClick: closeModal }], true);
+
+  document.querySelectorAll(".unlock-buy-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const uid = btn.dataset.uid;
+      const item = CHRONICLE_UNLOCKS.find(x => x.id === uid);
+      if (!item || userStats.chronicleUnlocks.includes(uid) || userStats.covenantScore < item.cost) return;
+      userStats.covenantScore -= item.cost;
+      userStats.chronicleUnlocks.push(uid);
+      saveUserStats();
+      updateTopRankPill();
+      BiblicalAudio.playLevelUp();
+      showScoreShopModal();
+    });
+  });
+}
+
+function showFoilAlbumModal(filter = "all") {
+  BiblicalAudio.playHarpChord([523.25, 659.25, 783.99, 1046.5], 0.06);
+  const ownedMap = userStats.foilCards || {};
+  const list = BATTLES.filter(b => {
+    if (filter === "ot") return b.id <= 60;
+    if (filter === "nt") return b.id >= 61;
+    if (filter === "owned") return !!ownedMap[b.id];
+    return true;
+  });
+
+  const cardsHtml = list.map(b => {
+    const own = ownedMap[b.id];
+    const art = typeof getFoilArtForBattle === "function" ? getFoilArtForBattle(b) : { url: "assets/cover-art.jpg", fallback: "assets/cover-art.jpg", titleZh: b.nameZh, titleEn: b.nameEn, credit: "Public Domain" };
+    if (!own) {
+      return `<div class="foil-card locked-foil">
+        <div class="foil-art-wrap" style="display:flex;align-items:center;justify-content:center;color:#7d715c;font-size:28px">🔒</div>
+        <div style="font-size:11px;font-weight:700;color:var(--dim)">#${String(b.id).padStart(3,"0")} ${T(b.nameZh, b.nameEn)}</div>
+        <div style="font-size:9.5px;color:#7d715c">${T("正傳通關此卷即可收藏閃卡", "Clear in Chronicle Mode to mint")}</div>
+      </div>`;
+    }
+    const rarLabel = own.rarity === "gold" ? "👑 GOLD" : (own.rarity === "silver" ? "💠 SILVER" : "🥉 BRONZE");
+    return `<div class="foil-card collected rarity-${own.rarity}">
+      <div class="foil-art-wrap">
+        <span class="foil-badge">${rarLabel}</span>
+        <img src="${art.url}" alt="${b.nameEn}" loading="lazy" onerror="this.onerror=null;this.src='${art.fallback}'">
+      </div>
+      <div style="font-size:11.5px;font-weight:800;color:#ffe688">#${String(b.id).padStart(3,"0")} ${T(b.nameZh, b.nameEn)}</div>
+      <div style="font-size:10px;color:#8ee5ff">${T(art.titleZh, art.titleEn)} · ⭐${own.bestScore || 0}</div>
+      <div style="font-size:9px;color:var(--dim)">${art.credit}</div>
+    </div>`;
+  }).join("");
+
+  const tabsHtml = `
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0">
+      <button class="map-mini-btn ${filter==="all"?"active":""}" data-ff="all">${T("全 120 卷", "All (120)")}</button>
+      <button class="map-mini-btn ${filter==="ot"?"active":""}" data-ff="ot">${T("舊約 (1-60)", "OT (1-60)")}</button>
+      <button class="map-mini-btn ${filter==="nt"?"active":""}" data-ff="nt">${T("新約 (61-120)", "NT (61-120)")}</button>
+      <button class="map-mini-btn ${filter==="owned"?"active":""}" data-ff="owned">${T(`已收藏 (${Object.keys(ownedMap).length})`, `Owned (${Object.keys(ownedMap).length})`)}</button>
+    </div>
+  `;
+
+  openModal(`
+    <h2>🃏 ${T("聖經古典名畫全息閃卡冊", "Biblical Foil Card Gallery")} (${Object.keys(ownedMap).length} / 120)</h2>
+    <p style="font-size:11.5px;color:var(--dim)">${T("收錄 Wikimedia Commons 1866 年 Gustave Doré 免版權聖經版畫（離線自動切換本地油畫）。於正傳模式破關即可鑄造銅／銀／金閃卡！", "Features public-domain 1866 Gustave Doré Bible engravings from Wikimedia Commons (with local oil painting fallback). Clear stages in Chronicle Mode to mint Bronze/Silver/Gold Foil Cards!")}</p>
+    ${tabsHtml}
+    <div class="foil-grid">${cardsHtml}</div>
+  `, [{ label: T("關閉", "Close"), onClick: closeModal }], true);
+
+  document.querySelectorAll("[data-ff]").forEach(btn => {
+    btn.addEventListener("click", () => showFoilAlbumModal(btn.dataset.ff));
+  });
 }

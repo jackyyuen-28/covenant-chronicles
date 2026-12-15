@@ -1442,3 +1442,117 @@ const FELLOWSHIP_BONDS = [
   }
 ];
 
+/* ============ 13. 正傳積分殿堂解鎖項目 (特效 / 特殊兵種 / 特殊能力) ============ */
+const CHRONICLE_UNLOCKS = [
+  { id: "u_fx_halo",     cat: "fx",      cost: 100, icon: "✨", name: "至聖金耀光環",   en: "Sacred Halo FX",       desc: "正傳模式我方主帥腳下常駐金色聖光脈動環與進場星芒！", enDesc: "Glowing golden halo rings surround your Leader in Chronicle battles." },
+  { id: "u_unit_chariot",cat: "unit",    cost: 180, icon: "🐎", name: "增援：火車火馬", en: "Reinforce: Fire Chariots", desc: "正傳模式開局於主帥旁額外派出 1 隊「多坍火車火馬」助戰！", enDesc: "Deploys 1 bonus Chariots of Fire beside your Leader at battle start." },
+  { id: "u_ab_swift",    cat: "ability", cost: 220, icon: "👟", name: "約櫃開路神行",   en: "Ark Trailblazer",       desc: "正傳模式全軍所有部隊移動力永久 +1！", enDesc: "Chronicle ability: All player units gain +1 MOV." },
+  { id: "u_fx_rainbow",  cat: "fx",      cost: 300, icon: "🌈", name: "彩虹立約流光",   en: "Rainbow Canopy FX",     desc: "戰場漂浮粒子升級為七彩聖約星輝，氛圍更顯神聖！", enDesc: "Transforms ambient battlefield particles into rainbow covenant glow." },
+  { id: "u_unit_seraph", cat: "unit",    cost: 350, icon: "🔥", name: "增援：撒拉弗炭", en: "Reinforce: Seraph",     desc: "正傳模式開局於主帥旁額外派出 1 隊「撒拉弗聖壇炭」空軍！", enDesc: "Deploys 1 bonus Seraph Striker flyer beside your Leader." },
+  { id: "u_ab_faith",    cat: "ability", cost: 400, icon: "🕯️", name: "聖靈充沛泉源",   en: "Overflowing Faith",     desc: "正傳模式開局起始信心額外 +2，可早發動神蹟！", enDesc: "Chronicle ability: +2 additional Starting Faith." },
+  { id: "u_unit_pillar", cat: "unit",    cost: 500, icon: "☄️", name: "增援：雲柱火柱", en: "Reinforce: Fire Pillar", desc: "正傳模式開局額外派出 1 隊「雲柱火柱」遠程天火單位！", enDesc: "Deploys 1 bonus Pillar of Fire caster at battle start." },
+  { id: "u_fx_wings",    cat: "fx",      cost: 550, icon: "🕊️", name: "熾天使羽翼會心", en: "Seraphic Surge FX",     desc: "施放神蹟或擊出會心一擊時爆發雙重金羽聖光紋！", enDesc: "Unleashes radiant double wing bursts on Crits & Miracles." },
+  { id: "u_ab_grace",    cat: "ability", cost: 750, icon: "🛡️", name: "天使免死護航",   en: "Angelic Preservation",  desc: "正傳模式每場主帥首次承受致命傷時免死，鎖血 30 HP 並獲護盾！", enDesc: "Chronicle ability: Once per battle, Leader survives a fatal hit at 30 HP + Shield." }
+];
+
+/* ============ 14. 免版權名畫聖經閃卡圖鑑 (Wikimedia Commons · Gustave Doré 1866 Public Domain) ============ */
+function wikiThumb(filename) {
+  return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(filename)}?width=520`;
+}
+
+const FOIL_PLATES = {
+  creation:   { file: "Formation of Eve.png", zh: "太初造光與創世奧秘", en: "Creation Dawn (Doré)" },
+  eden:       { file: "Adam and Eve Driven out of Eden.png", zh: "伊甸園與應許黎明", en: "Garden of Eden (Doré)" },
+  flood:      { file: "Deluge gustave dore.jpg", zh: "方舟大洪水與彩虹之約", en: "The Deluge (Doré 1866)" },
+  dove:       { file: "Dove Sent Forth from the Ark.png", zh: "鴿子銜橄欖枝歸回方舟", en: "Dove Sent Forth (Doré)" },
+  abraham:    { file: "Abraham Journeying into the Land of Canaan.png", zh: "亞伯拉罕憑信出吾珥入迦南", en: "Journey into Canaan (Doré)" },
+  angels:     { file: "Abraham and the Three Angels.png", zh: "幔利橡樹下三位使者造訪", en: "Abraham & Three Angels (Doré)" },
+  jacob:      { file: "Jacob Wrestling with the Angel.jpg", zh: "雅博渡口毗努伊勒較力", en: "Jacob Wrestling the Angel (Doré)" },
+  joseph:     { file: "Dore Bible Joseph Makes Himself Known to His Brethren.jpg", zh: "約瑟與眾弟兄相認饒恕", en: "Joseph Revealed in Egypt (Doré)" },
+  moses:      { file: "Moses dore.jpg", zh: "摩西西乃頒法與榮光", en: "Moses with the Tablets (Doré)" },
+  horeb:      { file: "Dore Moses Striking the Rock in Horeb.jpg", zh: "何烈磐石流出曠野活水", en: "Striking the Rock (Doré)" },
+  spies:      { file: "Dore Return of the Spies From the Land of Promise.jpg", zh: "窺探應許地帶回大串葡萄", en: "Return of the Spies (Doré)" },
+  joshua:     { file: "Dore joshua crossing.jpg", zh: "約書亞抬約櫃過約旦河", en: "Crossing the Jordan (Doré)" },
+  rahab:      { file: "Rahab dore.jpg", zh: "耶利哥城紅線與約櫃得勝", en: "Jericho & Rahab (Doré)" },
+  gibeon:     { file: "Dore joshua sun.jpg", zh: "亞雅崙谷日頭停留神蹟", en: "Sun Stands Still (Doré)" },
+  sisera:     { file: "Gustavo-Dore-Bibbia-Giaele-e-Sisara.jpg", zh: "底波拉基順河大破鐵車", en: "Victory of Deborah & Barak (Doré)" },
+  jephthah:   { file: "Gustave Dore Jephtha.jpg", zh: "基列勇士耶弗他得勝歸來", en: "Jephthah Returns (Doré)" },
+  samson:     { file: "Dore-SamsonSlayingTheLion.jpg", zh: "參孫撕裂少壯獅子", en: "Samson Slays the Lion (Doré)" },
+  ruth:       { file: "Dore Bible The Gleaners.jpg", zh: "路得在伯利恆麥田拾穗", en: "Ruth Gleaning in Bethlehem (Doré)" },
+  goliath:    { file: "David-goliath28.jpg", zh: "大衛機弦擊倒巨人歌利亞", en: "David and Goliath (Doré)" },
+  david:      { file: "Combat between Soldiers of Ish-bosheth and David V-1.png", zh: "大衛眾勇士立國之戰", en: "David's Valiant Men (Doré)" },
+  solomon:    { file: "Judgement of Solomon.jpg", zh: "所羅門王神賜卓越智慧", en: "Judgement of Solomon (Doré)" },
+  elijah:     { file: "Elijah taken up into heaven (89401747).jpg", zh: "以利亞乘火車火馬旋風升天", en: "Elijah Taken to Heaven (Doré)" },
+  elisha:     { file: "Gustave Doré - 2 Kings 2 - 11.jpg", zh: "加倍感動的靈與火馬天軍", en: "Chariots of Fire (Doré)" },
+  hezekiah:   { file: "Angel decimates Sennacherib's army (89398167).jpg", zh: "天使一夜擊破亞述大軍", en: "Angel Defeats Sennacherib (Doré)" },
+  jeremiah:   { file: "Le prophète Jérémie à la dictée, par Gustave Doré.jpg", zh: "先知耶利米賜平安意念書卷", en: "Prophet Jeremiah (Doré)" },
+  ezekiel:    { file: "Ezekiel’s Vision of the Valley of Dry Bones.jpg", zh: "以西結平原枯骨復生異象", en: "Valley of Dry Bones (Doré)" },
+  daniel:     { file: "La Vision de Daniel.jpg", zh: "但以理獅子坑禱告見異象", en: "Vision of Daniel (Doré)" },
+  jonah:      { file: "Dore jonah whale.jpg", zh: "約拿獲救大魚拋向旱地", en: "Jonah and the Great Fish (Doré)" },
+  nativity:   { file: "The Birth of Jesus.jpg", zh: "伯利恆降生大喜信息", en: "Birth of Jesus (Doré)" },
+  baptism:    { file: "Gustave Dore - John the Baptist baptizes Jesus.jpg", zh: "約旦河受洗天開聖靈降臨", en: "Baptism of Jesus (Doré)" },
+  sermon:     { file: "Dore Bible Sermon on the Mount.jpg", zh: "八福山寶訓世上的光", en: "Sermon on the Mount (Doré)" },
+  cana:       { file: "Marriage at Cana engraving by Gustave Doré.jpg", zh: "迦拿婚筵水變上好美酒", en: "Marriage at Cana (Doré)" },
+  galilee:    { file: "DoreJesusSeaGalilee.jpg", zh: "加利利湖邊傳揚天國福音", en: "Preaching by Galilee (Doré)" },
+  tempest:    { file: "JesusCalmingtheTempestDore.jpg", zh: "主斥責風浪平靜海面", en: "Calming the Tempest (Doré)" },
+  loaves:     { file: "JesusFeedingMultitude.jpg", zh: "青草地五餅二魚飽五千人", en: "Feeding the Multitude (Doré)" },
+  walksea:    { file: "Jesus walks on the sea.jpg", zh: "四更天主踏浪而行", en: "Walking on the Sea (Doré)" },
+  well:       { file: "Jesus asks the Samaritan woman for a draft from the well.jpg", zh: "雅各井旁賜永生活水", en: "Woman at the Well (Doré)" },
+  transfig:   { file: "Gustave Dore - The Transfiguration.jpg", zh: "高山變像面容如日放光", en: "The Transfiguration (Doré)" },
+  palm:       { file: "Gustave Doré - Christ's Entry into Jerusalem.jpg", zh: "棕樹主日榮耀入聖城", en: "Entry into Jerusalem (Doré)" },
+  supper:     { file: "Jesus and the disciples at the Last Supper.jpg", zh: "馬可樓最後晚餐立新約", en: "The Last Supper (Doré)" },
+  gethsemane: { file: "DoreJesusPrayingintheGarden.jpg", zh: "客西馬尼園順服禱告", en: "Agony in Gethsemane (Doré)" },
+  calvary:    { file: "Crucifixion-dore.jpg", zh: "各各他「成了！」救恩成全", en: "The Crucifixion (Doré)" },
+  resurrect:  { file: "DoreTheDeadchrist.jpg", zh: "第三日清晨勝過死亡復活", en: "Resurrection Dawn (Doré)" },
+  ascension:  { file: "Gusta Dore - The Ascension.jpg", zh: "橄欖山升天直到地極見證", en: "The Ascension (Doré)" },
+  stephen:    { file: "The Death of Stephen by Gustave Doré.jpg", zh: "司提反望天見主榮耀", en: "Death of Stephen (Doré)" },
+  peter_free: { file: "Peter'sEscapefromPrison.jpg", zh: "天使夜引彼得過鐵門而出", en: "Peter Escapes Prison (Doré)" },
+  cornelius:  { file: "StPeterattheHouseofCornelius.jpg", zh: "彼得於哥尼流家萬邦歸主", en: "House of Cornelius (Doré)" },
+  paul_free:  { file: "St Paul in prison.jpg", zh: "保羅牢獄書信與半夜讚美", en: "Paul in Prison (Doré)" },
+  paul_preach:{ file: "DoreStPaulPreachingtotheThessalonians.jpg", zh: "保羅宣教踏遍地中海列邦", en: "Paul Preaching (Doré)" },
+  revelation: { file: "Gustave Doré - St. John's vision of death.jpg", zh: "拔摩海島與新耶路撒冷啟示", en: "Vision of Revelation (Doré)" }
+};
+
+function getFoilArtForBattle(battle) {
+  const id = battle.id;
+  const exactMap = {
+    1: "creation", 2: "eden", 3: "flood", 4: "abraham", 5: "angels", 6: "angels",
+    7: "jacob", 8: "jacob", 9: "joseph", 10: "moses", 11: "moses", 12: "moses",
+    13: "moses", 14: "horeb", 15: "horeb", 16: "moses", 17: "moses", 18: "spies",
+    19: "horeb", 20: "joshua", 21: "joshua", 22: "rahab", 23: "rahab", 24: "gibeon",
+    28: "sisera", 29: "sisera", 32: "jephthah", 33: "samson", 34: "ruth",
+    38: "goliath", 41: "david", 42: "david", 43: "solomon", 45: "elijah", 47: "elisha",
+    48: "elisha", 50: "hezekiah", 51: "ezekiel", 52: "jeremiah", 53: "ezekiel",
+    54: "daniel", 55: "daniel", 56: "jonah", 61: "nativity", 62: "nativity", 63: "baptism",
+    65: "galilee", 66: "cana", 67: "sermon", 69: "tempest", 73: "loaves", 74: "walksea",
+    75: "well", 77: "transfig", 84: "palm", 85: "supper", 86: "gethsemane", 87: "calvary",
+    88: "resurrect", 91: "ascension", 95: "stephen", 100: "peter_free", 98: "cornelius",
+    105: "paul_free", 107: "paul_preach", 120: "revelation"
+  };
+  let key = exactMap[id];
+  if (!key) {
+    if (id <= 3) key = "dove";
+    else if (id <= 8) key = "abraham";
+    else if (id <= 20) key = "moses";
+    else if (id <= 27) key = "joshua";
+    else if (id <= 35) key = "samson";
+    else if (id <= 44) key = "david";
+    else if (id <= 50) key = "elijah";
+    else if (id <= 60) key = "daniel";
+    else if (id <= 75) key = "galilee";
+    else if (id <= 90) key = "resurrect";
+    else if (id <= 115) key = "paul_preach";
+    else key = "revelation";
+  }
+  const plate = FOIL_PLATES[key] || FOIL_PLATES.creation;
+  const fallback = (typeof BIBLICAL_HEROES !== "undefined" && BIBLICAL_HEROES[battle.heroId]?.portraitImg) || "assets/cover-art.jpg";
+  return {
+    url: wikiThumb(plate.file),
+    fallback,
+    titleZh: plate.zh,
+    titleEn: plate.en,
+    credit: "Gustave Doré (1866 · Public Domain)"
+  };
+}
+
+
