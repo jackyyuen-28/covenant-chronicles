@@ -121,12 +121,15 @@ function paintContinuousBattlefield(canvas, battle, sq) {
   const ctx = canvas.getContext("2d");
   const onTexReady = _redrawActiveBattlefield;
 
-  // 1. 連續主題基底風景
+  // 1. 連續主題基底風景（依六大經卷時期區分地貌色調，避免滿圖重複綠草）
   let baseCode = ".";
   if (battle.theme === "theme-bible-cosmos") baseCode = "v";
-  else if (battle.theme === "theme-bible-sinai" || battle.theme === "theme-bible-egypt") baseCode = "d";
+  else if (battle.theme === "theme-bible-sinai" || battle.theme === "theme-bible-egypt" || battle.theater === "pentateuch") baseCode = "d";
   else if (battle.theme === "theme-bible-flood" || battle.theme === "theme-bible-galilee") baseCode = "~";
   else if (battle.theme === "theme-bible-newjerusalem") baseCode = "i";
+  else if (battle.theater === "prophets") baseCode = "d";
+  else if (battle.theater === "acts" && (battle.id % 2 === 0)) baseCode = "l";
+  else if (battle.theater === "kingdom" && (battle.id % 3 === 0)) baseCode = "l";
 
   const baseImg = getTexture(TERRAIN_IMG[baseCode], onTexReady);
   if (baseImg) {

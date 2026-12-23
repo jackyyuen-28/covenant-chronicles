@@ -565,6 +565,7 @@ function canStand(def, tChar) {
   if (tChar === "L") return true;
   if (def.domain === "air") return true;
   if (t.void) return false;
+  if (def.amphib) return true;
   if (def.domain === "water") return !!t.water || tChar === "p" || tChar === "b" || tChar === "F" || tChar === "H";
   if (t.water && !t.land) return false;
   if (tChar === "x" && !def.ignoreMine && def.domain !== "air") return true; // 可進入但受荊棘傷害
@@ -1128,11 +1129,11 @@ function spawnUnit(spec, side, difficulty, relicBonuses) {
     morale = Math.min(100, morale + relicBonuses.morale + (selectedLoadout === "praise" ? 20 : 0));
     if (spec.heroId) { hp += 45; atk += 8; defVal += 6; }
   } else {
-    const mult = difficulty === 1 ? 0.88 : (difficulty === 3 ? 1.18 : 1.0);
+    const mult = difficulty === 1 ? 0.85 : (difficulty === 3 ? 1.05 : 0.94);
     hp = Math.round(hp * mult);
     atk = Math.round(atk * mult);
     defVal = Math.round(defVal * mult);
-    if (def.isKing) { hp += 50; atk += 6; defVal += 5; }
+    if (def.isKing) { hp += 40; atk += 5; defVal += 4; }
   }
 
   return {
@@ -1288,6 +1289,7 @@ function buildBoard() {
   const sq = Math.min(64, Math.floor((window.innerHeight - 225) / st.rows));
   boardEl.style.setProperty("--sq", sq + "px");
   boardEl.style.gridTemplateColumns = `repeat(${st.cols}, var(--sq))`;
+  boardEl.classList.toggle("dense-board", st.cols >= 11 || st.rows >= 11);
 
   document.getElementById("row-labels").innerHTML = Array.from({ length: st.rows }, (_, r) =>
     `<span style="height:${sq}px">${st.rows - r}</span>`).join("");
@@ -1337,8 +1339,9 @@ function buildBoard() {
         const heroMeta = p.heroId ? BIBLICAL_HEROES[p.heroId] : null;
         const foeBoss = p.foeName || (p.side === "ai" && PIECE_DEFS[p.type].isKing ? st.battle.foeZh : null);
         let tagHtml = "";
-        if (heroMeta) tagHtml = `<span class="hero-tag">👑${heroMeta.name.slice(0, 4)}</span>`;
-        else if (foeBoss) tagHtml = `<span class="hero-tag">${foeBoss.split(/[與之]/)[0].slice(0, 5)}</span>`;
+        const maxTag = st.cols >= 11 ? 3 : 5;
+        if (heroMeta) tagHtml = `<span class="hero-tag">👑${heroMeta.name.slice(0, st.cols >= 11 ? 2 : 4)}</span>`;
+        else if (foeBoss) tagHtml = `<span class="hero-tag">${foeBoss.replace(/^最後仇敵/, "").split(/[與之]/)[0].slice(0, maxTag)}</span>`;
 
         const hpPct = Math.max(0, Math.min(100, Math.round((p.hp / p.maxHp) * 100)));
         const shieldBadge = p.entrenched ? `<span class="entrench-badge" title="Divine Shield">🛡️</span>` : "";
@@ -2178,6 +2181,12 @@ async function runAiTurn() {
             const distNext = manhattan(m.r, m.c, pKing.r, pKing.c);
             sc += (distNow - distNext) * 18;
           }
+          // 若為奪旗關卡，智慧敵軍會主動回防以便以謝標竿 (F)
+          if (st.battle.objective?.kind === "capture" && st.battle.objective.zones?.length) {
+            const [fr, fc] = st.battle.objective.zones[0];
+            const fd = manhattan(m.r, m.c, fr, fc);
+            if (fd <= 2) sc += (3 - fd) * 24;
+          }
           // 若移動後可攻擊到玩家，高分加權
           const rng = PIECE_DEFS[ai.type].rng;
           for (const pu of pUnits) {
@@ -2341,11 +2350,17 @@ function checkVictoryAfterAction() {
   }
 
   const obj = st.battle.objective;
+  const minTurn = obj.minTurn || 1;
   if (obj.kind === "capture" && obj.zones) {
     for (const [zr, zc] of obj.zones) {
       if (st.board[zr][zc]?.side === "player") {
-        endGame(true, T("我方已奪取以便以謝應許標竿 (F)！", "Captured Ebenezer Landmark (F)!"));
-        return true;
+        if (st.turnNum >= minTurn) {
+          endGame(true, T("我方已奪取以便以謝應許標竿 (F)！", "Captured Ebenezer Landmark (F)!"));
+          return true;
+        } else if (!st.rushNoticeShown) {
+          st.rushNoticeShown = true;
+          addLog(`🛡️ ${T(`防速通守望：已踏上標竿 F！請堅守至第 ${minTurn} 回合以確立勝利（或立即擊破敵帥）。`, `Anti-Rush: Holding F! Hold until Turn ${minTurn} (or defeat enemy boss) to win.`)}`, "cap");
+        }
       }
     }
   } else if (obj.kind === "defend" && st.turnNum > (obj.turns || 8)) {
@@ -2361,8 +2376,13 @@ function checkVictoryAfterAction() {
       return true;
     }
     if (reached >= need) {
-      endGame(true, T(`成功護送 ${reached} 隊同行者抵達應許彼岸！`, `Escorted ${reached} unit(s) to the Promised Shore!`));
-      return true;
+      if (st.turnNum >= minTurn) {
+        endGame(true, T(`成功護送 ${reached} 隊同行者抵達應許彼岸！`, `Escorted ${reached} unit(s) to the Promised Shore!`));
+        return true;
+      } else if (!st.rushNoticeShown) {
+        st.rushNoticeShown = true;
+        addLog(`🛡️ ${T(`防速通守望：已有 ${reached} 隊抵達邊界！請接應至第 ${minTurn} 回合方完成撤離勝利（或立即擊破敵帥）。`, `Anti-Rush: ${reached} unit(s) at edge! Hold until Turn ${minTurn} (or defeat boss) to win.`)}`, "cap");
+      }
     }
   }
   return false;

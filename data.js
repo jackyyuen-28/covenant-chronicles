@@ -237,12 +237,12 @@ const PIECE_DEFS = {
   },
   transport: {
     name: "五餅二魚補給隊", en: "Manna & Loaves Supply", roleZh: "恩典輜重", roleEn: "Grace Supply",
-    hp: 120, atk: 12, def: 28, mov: 3, rng: 1, domain: "water", vehicle: false, value: 360, noAttack: true,
+    hp: 120, atk: 12, def: 28, mov: 3, rng: 1, domain: "water", amphib: true, vehicle: false, value: 360, noAttack: true,
     counter: [], tacticName: "🍞 祝謝擘餅飽足", tacticEn: "Multiply Loaves", tacticCost: 1, tacticType: "heal_aoe",
     tacticDesc: "消耗1信心：立即治療周圍2格所有友軍45 HP並提升20士氣！",
     tacticDescEn: "Cost 1 Faith: Massive +45 HP & +20 Morale to allies within 2 tiles!",
-    desc: "雖無攻擊力，但每回合自動為鄰近友軍回復25 HP！撤離與護送戰之核心！",
-    enDesc: "Non-combat healer; passively heals adjacent allies +25 HP each turn."
+    desc: "水陸兩棲恩典補給隊！雖無攻擊力，但每回合自動為鄰近友軍回復25 HP，無論曠野或海洋皆可隨軍同行。",
+    enDesc: "Amphibious healer; passively heals adjacent allies +25 HP on land or sea."
   }
 };
 

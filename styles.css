@@ -338,12 +338,20 @@ body.lang-en .t-zh-only { display: none !important; }
   box-shadow: 0 0 12px rgba(104, 216, 245, 0.75); z-index: 2;
 }
 
-.cell.enemy-threat::after {
-  content: ""; position: absolute; inset: 2px; border: 1.5px dashed rgba(226, 85, 85, 0.75);
-  background: radial-gradient(circle, rgba(226, 85, 85, 0.22) 0%, transparent 75%); pointer-events: none; z-index: 2;
+.cell.enemy-threat::before {
+  content: ""; position: absolute; inset: 2px; border: 1.5px dashed rgba(226, 85, 85, 0.78);
+  background: radial-gradient(circle, rgba(226, 85, 85, 0.20) 0%, transparent 74%); pointer-events: none; z-index: 1;
 }
 .cell.hint-from { box-shadow: inset 0 0 0 3px #e5be66, 0 0 14px #e5be66 !important; }
 .cell.hint-to   { box-shadow: inset 0 0 0 3px #52c471, 0 0 16px #52c471 !important; }
+
+/* 密格大圖（如 12×12 新耶路撒冷）徽章與標籤防截斷自適應 */
+#board.dense-board .hero-tag {
+  font-size: 7.5px; padding: 0 2px; letter-spacing: -0.2px;
+  max-width: 100%; overflow: hidden; text-overflow: clip; white-space: nowrap;
+}
+#board.dense-board .unit-lv-badge { width: 13px; height: 13px; font-size: 8px; }
+#board.dense-board .entrench-badge { font-size: 9px; }
 
 /* 聖約兵團油畫肖像徽章棋子 */
 .piece {

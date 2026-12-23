@@ -12,8 +12,16 @@ const STAGE_RULES = {
   celestial_wings:  { id: "celestial_wings",  icon: "🕊️", nameZh: "天軍翼騎庇護", nameEn: "Seraphic Canopy",    descZh: "所有飛翼/天光單位開局自動披戴神聖護盾 🛡️。",   enDesc: "Airborne units start with Divine Shield 🛡️." },
   desert_endurance: { id: "desert_endurance", icon: "🌴", nameZh: "以琳甘泉滋潤", nameEn: "Elim Oasis Grace",   descZh: "綠洲(s)與城邑(c)對我方部隊額外回復 +10 HP！", enDesc: "Oasis(s) & City(c) heal an extra +10 HP." },
   praise_resonance: { id: "praise_resonance", icon: "🎵", nameZh: "讚美神蹟迴響", nameEn: "Praise Resonance",   descZh: "我方所有神蹟施放後，全軍士氣立即補滿至 100！", enDesc: "Casting any Miracle restores all allies to 100 Morale!" },
+  watchtower_bastion:{ id: "watchtower_bastion", icon: "🛡️", nameZh: "守望城垛堅壁", nameEn: "Watchtower Bastion", descZh: "我方守城或駐紮城邑(c)/聖所(H)開局全軍穩健布防！", enDesc: "Stalwart sanctuary defense reinforces your front line." },
+  jordan_vanguard:  { id: "jordan_vanguard",  icon: "🌊", nameZh: "抬櫃踏水先鋒", nameEn: "Jordan Vanguard",    descZh: "我方跨越淺灘渡口(b)與大道(=)勢如破竹，士氣昂揚！", enDesc: "Swift advance across fords(b) and roads(=)." },
+  gospel_haste:     { id: "gospel_haste",     icon: "📯", nameZh: "佳美腳蹤疾馳", nameEn: "Gospel Haste",       descZh: "我方部隊前線會合靈活，側翼夾擊傷害更高！", enDesc: "Inspired flank maneuvers and rapid rally." },
   standard_trial:   { id: "standard_trial",   icon: "📜", nameZh: "聖約試煉正陣", nameEn: "Covenant Trial",     descZh: "全體我方單位於聖所(H)旁防禦 +15%，穩步克敵。", enDesc: "+15% DEF aura boosted when holding Sanctuary." }
 };
+
+const _RULE_ROTATION = [
+  "sacred_altar", "desert_endurance", "gospel_haste", "watchtower_bastion",
+  "praise_resonance", "night_torch", "loaves_grace", "jordan_vanguard", "celestial_wings"
+];
 
 function assignStageRule(entry) {
   const [id, theater, , , , , , , kind] = entry;
@@ -21,11 +29,13 @@ function assignStageRule(entry) {
   if ([28, 29, 25].includes(id)) return STAGE_RULES.kishon_mud;
   if ([5, 23, 31, 36, 100].includes(id)) return STAGE_RULES.night_torch;
   if ([14, 44, 73, 85, 89].includes(id)) return STAGE_RULES.loaves_grace;
-  if ([1, 7, 47, 48, 51, 53, 54, 77, 88, 116, 117, 118, 119, 120].includes(id)) return STAGE_RULES.celestial_wings;
+  if ([1, 7, 47, 48, 51, 53, 54, 77, 88, 116, 118, 119, 120].includes(id)) return STAGE_RULES.celestial_wings;
   if ([42, 43, 49, 61, 84, 92, 105].includes(id)) return STAGE_RULES.praise_resonance;
-  if (theater === "pentateuch" && kind !== "annihilate") return STAGE_RULES.desert_endurance;
   if ([6, 11, 15, 16, 45, 57].includes(id)) return STAGE_RULES.sacred_altar;
-  return STAGE_RULES.standard_trial;
+  if (kind === "defend") return STAGE_RULES[id % 2 === 0 ? "watchtower_bastion" : "loaves_grace"];
+  if (kind === "breakthrough" || kind === "evacuate") return STAGE_RULES[id % 2 === 0 ? "jordan_vanguard" : "gospel_haste"];
+  if (theater === "pentateuch") return STAGE_RULES[id % 2 === 0 ? "desert_endurance" : "sacred_altar"];
+  return STAGE_RULES[_RULE_ROTATION[(id * 3 + theater.length) % _RULE_ROTATION.length]];
 }
 
 const SIGNATURE_MAPS = {
@@ -189,15 +199,15 @@ const SIGNATURE_MAPS = {
       "m..l==l.m",
       "f...==..f",
       ".f..==.f.",
-      ".ggggggg.",
-      "~ggbbbgg~",
-      ".gg...gg.",
+      ".lgggggl.",
+      "~l.bbb.l~",
+      ".g..=..g.",
       "c..===..c",
       "m...BB..m"
     ],
     pDir: [1, 0], aDir: [-1, 0], targetEdge: "south",
     p: [P("hq",0,4,"deborah"), P("partisan",1,2), P("partisan",1,6), P("commando",2,3), P("commando",2,5), P("td",1,4), P("fighter",0,3), P("infantry",2,4)],
-    a: [P("hq",8,4), P("armoredtrain",7,3), P("armoredtrain",7,5), P("tank",6,3), P("tank",6,5), P("tank",5,4), P("artillery",8,2), P("artillery",8,6)]
+    a: [P("hq",8,4), P("tank",7,3), P("tank",7,5), P("armoredtrain",6,3), P("tank",6,5), P("artillery",8,2), P("artillery",8,6)]
   },
   31: {
     rows: 9, cols: 9,
@@ -247,7 +257,7 @@ const SIGNATURE_MAPS = {
       "mm..HH..m"
     ],
     p: [P("hq",8,4,"david"), P("artillery",6,3), P("artillery",6,5), P("td",7,4), P("tank",7,2), P("commando",6,1), P("commando",6,7), P("infantry",5,4), P("mortar",7,6)],
-    a: [P("hq",0,4), P("td",2,4), P("tank",2,3), P("tank",2,5), P("armoredtrain",1,2), P("artillery",1,6), P("commando",3,2), P("commando",3,6), P("infantry",3,4)]
+    a: [P("hq",0,4), P("td",2,4), P("tank",2,3), P("tank",2,5), P("artillery",1,6), P("commando",3,2), P("commando",3,6), P("infantry",3,4)]
   },
   45: {
     rows: 9, cols: 9,
@@ -329,8 +339,8 @@ const SIGNATURE_MAPS = {
       "t..==..t",
       "mm....mm"
     ],
-    p: [P("hq",4,3,"daniel"), P("fighter",3,3), P("fighter",3,4), P("td",4,4), P("mortar",5,3)],
-    a: [P("hq",0,3), P("commando",1,1), P("commando",1,6), P("commando",2,2), P("commando",2,5), P("partisan",6,1), P("partisan",6,6), P("tank",1,4)]
+    p: [P("hq",4,3,"daniel"), P("fighter",3,3), P("fighter",3,4), P("td",4,4), P("tank",5,4), P("mortar",5,3)],
+    a: [P("hq",0,3), P("commando",1,1), P("commando",1,6), P("commando",2,2), P("partisan",6,1), P("partisan",6,6), P("infantry",1,4)]
   },
   64: {
     rows: 8, cols: 8,
@@ -429,8 +439,8 @@ const SIGNATURE_MAPS = {
       "m.hLLh.m",
       "f..HH..f"
     ],
-    p: [P("hq",7,3,"jesus"), P("fighter",6,3), P("fighter",6,4), P("kamikaze",5,2), P("td",5,5), P("mortar",7,4)],
-    a: [P("hq",0,3), P("tank",1,2), P("tank",1,5), P("td",2,3), P("artillery",0,4), P("commando",3,1), P("commando",3,6)]
+    p: [P("hq",7,3,"jesus"), P("fighter",6,3), P("fighter",6,4), P("kamikaze",5,2), P("td",5,5), P("tank",6,2), P("mortar",7,4)],
+    a: [P("hq",0,3), P("tank",1,2), P("tank",1,5), P("infantry",0,4), P("commando",2,1), P("commando",2,6)]
   },
   100: {
     rows: 9, cols: 8,
@@ -472,19 +482,19 @@ const SIGNATURE_MAPS = {
     t: [
       "ccBBBBBBBBcc",
       "c.iiibbiii.c",
-      "i.i~~~~~~i.i",
+      "i.i~~bb~~i.i",
       "i.~bccccb~.i",
       "i.~bcLLcb~.i",
       "i.~bcLLcb~.i",
       "i.~bccccb~.i",
-      "i.i~~~~~~i.i",
+      "i.i~~bb~~i.i",
       "c.iiiaaiii.c",
       "c..bbbbbb..c",
       "c..bHHHHb..c",
       "cc..hhhh..cc"
     ],
     p: [
-      P("hq",10,5,"john"), P("hq",10,6,"john"),
+      P("hq",10,5,"john"),
       P("td",9,4), P("td",9,7),
       P("tank",9,3), P("tank",9,8),
       P("bomber",8,4), P("bomber",8,7),
@@ -496,7 +506,7 @@ const SIGNATURE_MAPS = {
       P("fighter",11,3), P("fighter",11,8)
     ],
     a: [
-      P("hq",0,5), P("hq",0,6),
+      P("hq",0,5),
       P("td",1,4), P("td",1,7),
       P("tank",1,3), P("tank",1,8),
       P("kamikaze",2,4), P("kamikaze",2,7),
@@ -513,34 +523,39 @@ function selectRosterProfile(entry) {
   const [id, theater, , , , , , , kind, heroId] = entry;
   const isNaval = [3, 10, 56, 65, 69, 74, 90, 101, 104, 111].includes(id);
   if (isNaval) return {
-    pCount: 6 + (id % 2), aCount: 5 + (id % 3),
+    pCount: 6 + (id % 2), aCount: 5 + (id % 2),
     pPool: ["battleship", "carrier", "cruiser", "destroyer", "mtb", "transport", "fighter"],
-    aPool: ["battleship", "cruiser", "destroyer", "sub", "mtb", "sub"]
+    aPool: ["battleship", "cruiser", "destroyer", "sub", "mtb"]
   };
   if ([51, 53, 77, 88, 116, 117, 118, 119].includes(id)) return {
-    pCount: 6 + (id % 2), aCount: 6 + (id % 2),
+    pCount: 7, aCount: 6,
     pPool: ["kamikaze", "bomber", "fighter", "td", "mortar", "katyusha"],
-    aPool: ["kamikaze", "bomber", "fighter", "td", "commando", "tank"]
+    aPool: ["kamikaze", "bomber", "fighter", "td", "commando", "infantry"]
   };
   if (["praise_resonance"].includes(assignStageRule(entry).id) || heroId === "jehoshaphat" || heroId === "solomon") return {
-    pCount: 6 + (id % 2), aCount: 6 + (id % 2),
+    pCount: 6 + (id % 2), aCount: 5 + (id % 2),
     pPool: ["katyusha", "mortar", "td", "tank", "infantry", "fighter"],
-    aPool: ["tank", "commando", "artillery", "armoredtrain", "infantry", "bomber"]
+    aPool: ["tank", "commando", "artillery", "infantry", "partisan", "mortar"]
   };
   if (kind === "evacuate" || kind === "breakthrough") return {
-    pCount: 5 + (id % 2), aCount: 5 + (id % 2),
-    pPool: ["commando", "partisan", "fighter", "transport", "infantry", "td"],
-    aPool: ["commando", "tank", "artillery", "partisan", "infantry", "fighter"]
+    pCount: 6, aCount: 5,
+    pPool: ["infantry", "tank", "td", "transport", "mortar", "partisan"],
+    aPool: ["commando", "tank", "artillery", "partisan", "infantry"]
+  };
+  if (kind === "defend") return {
+    pCount: 6 + (id % 2), aCount: 5 + (id % 2),
+    pPool: ["tank", "td", "mortar", "artillery", "infantry", "engineer"],
+    aPool: ["infantry", "commando", "partisan", "tank", "artillery"]
   };
   if (theater === "pentateuch" || ["ruth", "abraham", "jacob"].includes(heroId)) return {
-    pCount: 5 + (id % 2), aCount: 5 + (id % 2),
-    pPool: ["infantry", "artillery", "mortar", "partisan", "td", "fighter"],
-    aPool: ["tank", "commando", "infantry", "partisan", "artillery", "bomber"]
+    pCount: 6, aCount: 5,
+    pPool: ["infantry", "artillery", "mortar", "partisan", "td", "tank"],
+    aPool: ["tank", "commando", "infantry", "partisan", "artillery"]
   };
   return {
-    pCount: 6 + (id % 3), aCount: 6 + (id % 3),
-    pPool: ["td", "tank", "commando", "artillery", "katyusha", "mortar", "infantry", "fighter"],
-    aPool: ["td", "tank", "commando", "artillery", "armoredtrain", "partisan", "infantry", "bomber"]
+    pCount: 6 + (id % 2), aCount: 5 + (id % 2),
+    pPool: ["td", "tank", "commando", "artillery", "katyusha", "mortar", "infantry"],
+    aPool: ["td", "tank", "commando", "artillery", "partisan", "infantry", "mortar"]
   };
 }
 
@@ -598,7 +613,7 @@ function buildCoherentLandscape(entry) {
       pDir = [0, 1]; aDir = [0, -1]; targetEdge = "east";
       paintZone(0, 0, rows - 1, 0, "p"); paintZone(0, cols - 1, rows - 1, cols - 1, "p");
     }
-    grid[1][Math.floor(cols / 2)] = "F";
+    grid[ar][ac === Math.floor(cols / 2) ? ac : Math.max(1, ac - 1)] = "F";
     grid[rows - 2][1] = "p";
     fZh = "海港艦隊奪岸陣"; fEn = "Harbor Armada Assault";
   } else if (mode === "mission_voyage" || mode === "galilee_shore") {
@@ -606,7 +621,7 @@ function buildCoherentLandscape(entry) {
     pDir = [0, 1]; aDir = [0, -1]; targetEdge = "east";
     paintZone(0, 0, rows - 1, 0, "p"); paintZone(0, cols - 1, rows - 1, cols - 1, "p");
     paintZone(1, 3, 2, 4, "r"); paintZone(rows - 3, 5, rows - 2, 6, "r");
-    grid[1][cols - 1] = "F"; grid[rows - 2][cols - 1] = "F";
+    grid[Math.max(1, ar - 1)][cols - 1] = "F"; grid[Math.min(rows - 2, ar + 1)][cols - 1] = "F";
     fZh = mode === "mission_voyage" ? "地中海宣教跨航陣" : "加利利湖沿岸出航陣";
     fEn = mode === "mission_voyage" ? "Mediterranean Voyage" : "Galilee Shore Expedition";
   } else if (mode === "jordan_crossing") {
@@ -618,7 +633,7 @@ function buildCoherentLandscape(entry) {
     paintLine(pr, 0, pr, cols - 1, "=");
     grid[pr][midC - 1] = "b"; grid[pr][midC] = "b";
     grid[1][midC - 1] = "b"; grid[1][midC] = "b";
-    grid[1][cols - 2] = "F"; grid[pr - 2][2] = "a";
+    grid[Math.max(1, pr - 1)][cols - 2] = "F"; grid[pr - 2][2] = "a";
     fZh = "分水渡河東西對陣"; fEn = "Parted Waters Crossing";
   } else if (mode === "wilderness_oasis") {
     pr = Math.floor(rows / 2); pc = cols - 1; ar = Math.floor(rows / 2); ac = 0;
@@ -635,26 +650,26 @@ function buildCoherentLandscape(entry) {
     paintZone(3, 0, 4, 1, "f"); paintZone(3, cols - 2, 4, cols - 1, "f");
     paintZone(rows - 2, 1, rows - 1, cols - 2, "c");
     paintLine(0, pc, rows - 1, ac, "l");
-    grid[rows - 2][1] = "F"; grid[2][pc] = "a";
+    grid[rows - 2][ac] = "F"; grid[2][pc] = "a";
     fZh = "迦南高地南下石階陣"; fEn = "Highland Ascent Offensive";
   } else if (mode === "citadel_defense") {
-    pr = 4; pc = 4; ar = 0; ac = 4;
+    pr = rows - 2; pc = 4; ar = 0; ac = 4;
     paintZone(0, 0, 1, 1, "m"); paintZone(0, cols - 2, 1, cols - 1, "m");
     paintZone(rows - 2, 0, rows - 1, 1, "f"); paintZone(rows - 2, cols - 2, rows - 1, cols - 1, "f");
-    paintZone(3, 3, 5, 5, "c");
-    grid[3][3] = "t"; grid[3][5] = "t"; grid[5][3] = "t"; grid[5][5] = "t";
-    paintLine(0, 4, 8, 4, "="); paintLine(4, 1, 4, 7, "=");
-    grid[3][4] = "a"; grid[5][4] = "h";
-    grid[0][1] = "F"; grid[rows - 1][cols - 2] = "F";
-    fZh = "聖所內城四方守望陣"; fEn = "Inner Sanctuary Citadel";
+    paintZone(rows - 4, 3, rows - 2, 5, "c");
+    grid[rows - 4][3] = "t"; grid[rows - 4][5] = "t";
+    paintLine(0, 4, rows - 1, 4, "="); paintLine(rows - 3, 1, rows - 3, 7, "=");
+    grid[rows - 3][4] = "a"; grid[rows - 1][4] = "h";
+    grid[1][4] = "F";
+    fZh = "聖所內城堅壁守望陣"; fEn = "Inner Sanctuary Citadel";
   } else if (mode === "city_siege") {
-    pr = 8; pc = 4; ar = 4; ac = 4;
+    pr = 8; pc = 4; ar = 1; ac = 4;
     paintZone(3, 3, 5, 5, "c");
     paintZone(2, 2, 2, 6, "t"); paintZone(6, 2, 6, 6, "t");
     grid[6][4] = "u";
     paintZone(0, 0, 1, 1, "f"); paintZone(0, cols - 2, 1, cols - 1, "f");
-    paintLine(8, 4, 6, 4, "=");
-    grid[3][4] = "F"; grid[7][2] = "a"; grid[7][6] = "a";
+    paintLine(8, 4, 1, 4, "=");
+    grid[1][2] = "F"; grid[7][2] = "a"; grid[7][6] = "a";
     fZh = "古城破垣攻防陣"; fEn = "Fortress Gate Siege";
   } else if (mode === "pilgrim_ascent") {
     const rev = id % 2 === 0;
@@ -675,7 +690,7 @@ function buildCoherentLandscape(entry) {
     paintLine(rows - 1, pc, 0, ac, mode === "celestial_throne" ? "L" : "=");
     grid[Math.floor(rows / 2)][1] = "a";
     grid[Math.floor(rows / 2)][cols - 2] = "a";
-    grid[1][1] = "F"; grid[1][cols - 2] = "F";
+    grid[1][ac] = "F";
     fZh = mode === "celestial_throne" ? "天界光明寶座環陣" : "書珊與城邑會堂守望陣";
     fEn = mode === "celestial_throne" ? "Celestial Throne Vision" : "Court & Synagogue Watch";
   } else {
@@ -689,9 +704,13 @@ function buildCoherentLandscape(entry) {
       paintZone(midR, 1, midR, cols - 2, "~");
       grid[midR][pc] = "b"; grid[midR][Math.max(1, pc - 1)] = "b";
     }
-    grid[1][1] = "F"; grid[1][cols - 2] = "F";
+    grid[1][ac] = "F";
     grid[rows - 3][Math.min(cols - 2, pc + 1)] = "a";
   }
+
+  // 以章節編號區隔相鄰陣名，消除連續重複疲勞感
+  const formSuffixes = [" · 東翼陣", " · 西衛陣", " · 前鋒陣", " · 中樞陣", " · 北關陣", " · 聖壇陣"];
+  fZh = `${fZh}${formSuffixes[(id + mode.length) % formSuffixes.length]}`;
 
   if (isHeavenly) {
     paintZone(Math.floor(rows / 2) - 1, Math.floor(cols / 2) - 1, Math.floor(rows / 2) + 1, Math.floor(cols / 2) + 1, "L");
@@ -723,7 +742,7 @@ function buildCoherentLandscape(entry) {
       const t = grid[nr][nc];
       if (def.domain === "land" && (t === "~" || t === "v" || t === "x" || t === "m" || t === "f")) {
         grid[nr][nc] = baseTile === "d" ? "d" : ".";
-      } else if (def.domain === "water" && t !== "~" && t !== "b" && t !== "p" && t !== "r") {
+      } else if (def.domain === "water" && !def.amphib && t !== "~" && t !== "b" && t !== "p" && t !== "r") {
         grid[nr][nc] = "~";
       }
       occupied.add(key);
@@ -747,6 +766,7 @@ function ensurePlayableMap(mapData, kind, isNaval) {
     if (ch === "L") return true;
     if (def.domain === "air") return true;
     if (t.void) return false;
+    if (def.amphib) return true;
     if (def.domain === "water") return !!t.water || ch === "p" || ch === "b" || ch === "F" || ch === "H";
     if (t.water && !t.land) return false;
     if (t.infOnly && def.vehicle) return false;
@@ -912,9 +932,9 @@ function generateAllBattles() {
         textEn: `✅ Win: Defeat "${foeEn}" commander or rout all foes.\n❌ Lose: Your commander "${hero.enName}" falls.`
       },
       capture: {
-        kind: "capture", zones: fZones, need: 1,
-        textZh: `✅ 勝利：踏上「📜 以便以謝標竿 F (${fCoordStr})」或擊破敵方主帥。\n❌ 失敗：我方主帥「${hero.name}」失守。`,
-        textEn: `✅ Win: Capture Landmark F (${fCoordStr}) or defeat enemy commander.\n❌ Lose: "${hero.enName}" falls.`
+        kind: "capture", zones: fZones, need: 1, minTurn: 3,
+        textZh: `✅ 勝利：第 3 回合起踏上「📜 以便以謝標竿 F (${fCoordStr})」（需至少應戰至第 3 回合），或隨時擊破敵方主帥。\n❌ 失敗：我方主帥「${hero.name}」失守。`,
+        textEn: `✅ Win: From Turn 3+, hold Landmark F (${fCoordStr}) or defeat enemy commander anytime.\n❌ Lose: "${hero.enName}" falls.`
       },
       defend: {
         kind: "defend", turns: 8,
@@ -922,14 +942,14 @@ function generateAllBattles() {
         textEn: `✅ Win: Hold Sanctuary for 8 turns, or defeat "${foeEn}".\n❌ Lose: "${hero.enName}" falls before Turn 8.`
       },
       breakthrough: {
-        kind: "breakthrough", need: 1,
-        textZh: `✅ 勝利：護送至少 1 隊同行者抵達${edgeLabels.zh}，或擊破敵帥。\n❌ 失敗：我方主帥失守。`,
-        textEn: `✅ Win: Reach ${edgeLabels.en} with 1+ unit, or defeat enemy commander.\n❌ Lose: "${hero.enName}" falls.`
+        kind: "breakthrough", need: 1, minTurn: 3,
+        textZh: `✅ 勝利：第 3 回合起護送至少 1 隊同行者抵達${edgeLabels.zh}，或隨時擊破敵帥。\n❌ 失敗：我方主帥失守。`,
+        textEn: `✅ Win: From Turn 3+, reach ${edgeLabels.en} with 1+ unit, or defeat enemy commander anytime.\n❌ Lose: "${hero.enName}" falls.`
       },
       evacuate: {
-        kind: "evacuate", need: 2,
-        textZh: `✅ 勝利：護送至少 2 隊平安抵達${edgeLabels.zh}，或擊破敵帥。\n❌ 失敗：我方主帥失守或餘部不足 2 隊。`,
-        textEn: `✅ Win: Escort 2+ units to ${edgeLabels.en}, or defeat enemy boss.\n❌ Lose: Commander falls or <2 units remain.`
+        kind: "evacuate", need: 2, minTurn: 3,
+        textZh: `✅ 勝利：第 3 回合起護送至少 2 隊平安抵達${edgeLabels.zh}，或隨時擊破敵帥。\n❌ 失敗：我方主帥失守或餘部不足 2 隊。`,
+        textEn: `✅ Win: From Turn 3+, escort 2+ units to ${edgeLabels.en}, or defeat enemy boss anytime.\n❌ Lose: Commander falls or <2 units remain.`
       }
     };
 
@@ -937,7 +957,7 @@ function generateAllBattles() {
       id, theater, ref, enRef, nameZh, nameEn, mapX, mapY, kind, heroId, theme,
       quoteZh, quoteEn, foeZh, foeEn,
       formationZh: mapData.fZh, formationEn: mapData.fEn,
-      difficulty: id === 120 ? 3 : ((id % 3) + 1),
+      difficulty: [13, 22, 38, 45, 50, 87, 120].includes(id) ? 3 : ((id <= 18 || (id >= 61 && id <= 72)) ? 1 : 2),
       rows: mapData.rows, cols: mapData.cols,
       terrain: mapData.terrain,
       player: mapData.player,
