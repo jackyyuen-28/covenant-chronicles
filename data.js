@@ -341,7 +341,7 @@ const BIBLICAL_HEROES = {
   },
   gideon: {
     id: "gideon", name: "基甸", enName: "Gideon", title: "大能的勇士 · 三百角號", enTitle: "Mighty Warrior",
-    ldr: 90, war: 89, int: 91, fai: 90, cha: 88,
+    ldr: 90, war: 89, int: 91, fai: 90, cha: 88, portraitImg: wikiThumb("Dore joshua sun.jpg"),
     ref: "士師記 7:20", enRef: "Judges 7:20",
     quote: "耶和華和基甸的刀！", enQuote: "A sword for the LORD and for Gideon!",
     duelCry: "「三百人吹角打破瓶子，神必使敵營大亂！」", duelCryEn: "\"Blow the trumpets, break the jars, and watch the host flee!\"",
@@ -350,7 +350,7 @@ const BIBLICAL_HEROES = {
   },
   jephthah: {
     id: "jephthah", name: "耶弗他", enName: "Jephthah", title: "基列大能勇士", enTitle: "Warrior of Gilead",
-    ldr: 86, war: 90, int: 79, fai: 85, cha: 80,
+    ldr: 86, war: 90, int: 79, fai: 85, cha: 80, portraitImg: wikiThumb("Gustave Dore Jephtha.jpg"),
     ref: "士師記 11:29", enRef: "Judges 11:29",
     quote: "耶和華的靈降在耶弗他身上。", enQuote: "Then the Spirit of the LORD came on Jephthah.",
     duelCry: "「耶和華今日必作審判官！」", duelCryEn: "\"Let the LORD, the Judge, decide the dispute this day!\"",
@@ -359,7 +359,7 @@ const BIBLICAL_HEROES = {
   },
   samson: {
     id: "samson", name: "參孫", enName: "Samson", title: "拿細耳大力士", enTitle: "Nazarite Champion",
-    ldr: 72, war: 99, int: 70, fai: 84, cha: 78,
+    ldr: 72, war: 99, int: 70, fai: 84, cha: 78, portraitImg: wikiThumb("Dore-SamsonSlayingTheLion.jpg"),
     ref: "士師記 15:18", enRef: "Judges 15:18",
     quote: "主耶和華啊，求你眷念我！賜我這一次的力量！", enQuote: "Sovereign LORD, remember me. Please, God, strengthen me just once more!",
     duelCry: "「神靈大大感動，千人如草芥！」", duelCryEn: "\"The Spirit of the LORD rushes upon me with mighty power!\"",
@@ -368,7 +368,7 @@ const BIBLICAL_HEROES = {
   },
   ruth: {
     id: "ruth", name: "路得與波阿斯", enName: "Ruth & Boaz", title: "投靠神翅膀下的賢婦", enTitle: "Kindred Redeemer",
-    ldr: 80, war: 68, int: 85, fai: 95, cha: 98,
+    ldr: 80, war: 68, int: 85, fai: 95, cha: 98, portraitImg: wikiThumb("Dore Bible The Gleaners.jpg"),
     ref: "路得記 1:16", enRef: "Ruth 1:16",
     quote: "你的國就是我的國，你的神就是我的神。", enQuote: "Your people will be my people and your God my God.",
     duelCry: "「願你投靠耶和華翅膀下，滿得祂的賞賜！」", duelCryEn: "\"May you be richly rewarded by the LORD under whose wings you take refuge!\"",
@@ -377,7 +377,7 @@ const BIBLICAL_HEROES = {
   },
   samuel: {
     id: "samuel", name: "撒母耳", enName: "Samuel", title: "立以便以謝石的先知", enTitle: "Prophet of Ebenezer",
-    ldr: 92, war: 74, int: 95, fai: 98, cha: 94,
+    ldr: 92, war: 74, int: 95, fai: 98, cha: 94, portraitImg: wikiThumb("Dore Return of the Spies From the Land of Promise.jpg"),
     ref: "撒母耳記上 7:12", enRef: "1 Samuel 7:12",
     quote: "到如今耶和華都幫助我們（以便以謝）！", enQuote: "Thus far the LORD has helped us (Ebenezer).",
     duelCry: "「聽命勝於獻祭，順從勝於公羊的脂油！」", duelCryEn: "\"To obey is better than sacrifice!\"",
@@ -386,7 +386,7 @@ const BIBLICAL_HEROES = {
   },
   jonathan: {
     id: "jonathan", name: "約拿單", enName: "Jonathan", title: "密抹崖信心勇士", enTitle: "Hero of Michmash",
-    ldr: 88, war: 91, int: 84, fai: 94, cha: 93,
+    ldr: 88, war: 91, int: 84, fai: 94, cha: 93, portraitImg: wikiThumb("Combat between Soldiers of Ish-bosheth and David V-1.png"),
     ref: "撒母耳記上 14:6", enRef: "1 Samuel 14:6",
     quote: "耶和華使人得勝，不在乎人多人少！", enQuote: "Nothing can hinder the LORD from saving, whether by many or by few.",
     duelCry: "「或者耶和華為我們施展能力！」", duelCryEn: "\"Perhaps the LORD will act in our behalf!\"",
@@ -404,7 +404,7 @@ const BIBLICAL_HEROES = {
   },
   solomon: {
     id: "solomon", name: "所羅門王", enName: "King Solomon", title: "建殿智慧之王", enTitle: "King of Wisdom",
-    ldr: 90, war: 72, int: 100, fai: 88, cha: 94,
+    ldr: 90, war: 72, int: 100, fai: 88, cha: 94, portraitImg: wikiThumb("Judgement of Solomon.jpg"),
     ref: "列王紀上 8:11", enRef: "1 Kings 8:11",
     quote: "耶和華的榮光充滿了殿。", enQuote: "The glory of the LORD filled His temple.",
     duelCry: "「敬畏耶和華是智慧的開端！」", duelCryEn: "\"The fear of the LORD is the beginning of wisdom!\"",
@@ -422,7 +422,7 @@ const BIBLICAL_HEROES = {
   },
   elisha: {
     id: "elisha", name: "以利沙", enName: "Prophet Elisha", title: "承接雙倍感動的先知", enTitle: "Double-Portion Prophet",
-    ldr: 87, war: 78, int: 94, fai: 97, cha: 91,
+    ldr: 87, war: 78, int: 94, fai: 97, cha: 91, portraitImg: wikiThumb("Gustave Doré - 2 Kings 2 - 11.jpg"),
     ref: "列王紀下 6:17", enRef: "2 Kings 6:17",
     quote: "不要懼怕！與我們同在的，比與他們同在的更多。", enQuote: "Don't be afraid. Those who are with us are more than those who are with them.",
     duelCry: "「求耶和華開這少年人的眼目！」", duelCryEn: "\"Open his eyes, LORD, so that he may see the chariots of fire!\"",
@@ -431,7 +431,7 @@ const BIBLICAL_HEROES = {
   },
   jehoshaphat: {
     id: "jehoshaphat", name: "約沙法王", enName: "King Jehoshaphat", title: "詩班讚美破敵之王", enTitle: "King of Praise",
-    ldr: 91, war: 80, int: 86, fai: 94, cha: 92,
+    ldr: 91, war: 80, int: 86, fai: 94, cha: 92, portraitImg: wikiThumb("Dore joshua crossing.jpg"),
     ref: "歷代志下 20:21", enRef: "2 Chronicles 20:21",
     quote: "當稱謝耶和華，因祂的慈愛永遠長存！", enQuote: "Give thanks to the LORD, for His love endures forever!",
     duelCry: "「我們無力抵擋，我們的眼目單仰望祢！」", duelCryEn: "\"We do not know what to do, but our eyes are on You!\"",
@@ -440,7 +440,7 @@ const BIBLICAL_HEROES = {
   },
   hezekiah: {
     id: "hezekiah", name: "希西家王", enName: "King Hezekiah", title: "聖殿展書禱告之王", enTitle: "Righteous Reformer",
-    ldr: 90, war: 78, int: 89, fai: 96, cha: 91,
+    ldr: 90, war: 78, int: 89, fai: 96, cha: 91, portraitImg: wikiThumb("Angel decimates Sennacherib's army (89398167).jpg"),
     ref: "列王紀下 19:14", enRef: "2 Kings 19:14",
     quote: "唯有你是天下萬國的神，你曾創造天地！", enQuote: "You alone are God over all the kingdoms of the earth.",
     duelCry: "「與他同在的是肉臂，與我們同在的是耶和華！」", duelCryEn: "\"With him is only the arm of flesh, but with us is the LORD our God!\"",
@@ -449,7 +449,7 @@ const BIBLICAL_HEROES = {
   },
   isaiah: {
     id: "isaiah", name: "以賽亞", enName: "Prophet Isaiah", title: "見主寶座的福音先知", enTitle: "Messianic Prophet",
-    ldr: 85, war: 74, int: 96, fai: 98, cha: 92,
+    ldr: 85, war: 74, int: 96, fai: 98, cha: 92, portraitImg: wikiThumb("Ezekiel’s Vision of the Valley of Dry Bones.jpg"),
     ref: "以賽亞書 6:8", enRef: "Isaiah 6:8",
     quote: "我在這裡，請差遣我！", enQuote: "Here am I. Send me!",
     duelCry: "「但那等候耶和華的，必從新得力！」", duelCryEn: "\"Those who hope in the LORD will renew their strength!\"",
@@ -458,7 +458,7 @@ const BIBLICAL_HEROES = {
   },
   jeremiah: {
     id: "jeremiah", name: "耶利米", enName: "Prophet Jeremiah", title: "流淚守望的先知", enTitle: "Weeping Prophet",
-    ldr: 82, war: 68, int: 92, fai: 97, cha: 90,
+    ldr: 82, war: 68, int: 92, fai: 97, cha: 90, portraitImg: wikiThumb("Le prophète Jérémie à la dictée, par Gustave Doré.jpg"),
     ref: "耶利米書 29:11", enRef: "Jeremiah 29:11",
     quote: "我知道我向你們所懷的意念是賜平安的意念，要叫你們末後有指望。", enQuote: "For I know the plans I have for you, plans to give you hope and a future.",
     duelCry: "「耶和華與我同在，好像甚可怕的勇士！」", duelCryEn: "\"The LORD is with me like a mighty warrior!\"",
@@ -521,7 +521,7 @@ const BIBLICAL_HEROES = {
   },
   malachi: {
     id: "malachi", name: "瑪拉基", enName: "Prophet Malachi", title: "預言公義日頭的先知", enTitle: "Messenger of Dawn",
-    ldr: 82, war: 72, int: 91, fai: 95, cha: 86,
+    ldr: 82, war: 72, int: 91, fai: 95, cha: 86, portraitImg: wikiThumb("Prophet Amos (89471482).jpg"),
     ref: "瑪拉基書 4:2", enRef: "Malachi 4:2",
     quote: "必有公義的日頭出現，其光線有醫治之能！", enQuote: "The sun of righteousness will rise with healing in its rays!",
     duelCry: "「萬軍之耶和華必如煉金之人的火！」", duelCryEn: "\"He will be like a refiner's fire!\"",
@@ -530,7 +530,7 @@ const BIBLICAL_HEROES = {
   },
   jesus: {
     id: "jesus", name: "主耶穌基督", enName: "Jesus Christ", title: "萬王之王 · 道路真理生命", enTitle: "King of Kings",
-    ldr: 100, war: 98, int: 100, fai: 100, cha: 100,
+    ldr: 100, war: 98, int: 100, fai: 100, cha: 100, portraitImg: wikiThumb("Dore Bible Sermon on the Mount.jpg"),
     ref: "約翰福音 14:6", enRef: "John 14:6",
     quote: "在世上你們有苦難，但你們可以放心，我已經勝了世界！", enQuote: "In this world you will have trouble. But take heart! I have overcome the world.",
     duelCry: "「住了吧！靜了吧！我就是復活，我就是生命！」", duelCryEn: "\"Quiet! Be still! I am the resurrection and the life!\"",
@@ -539,7 +539,7 @@ const BIBLICAL_HEROES = {
   },
   johnbaptist: {
     id: "johnbaptist", name: "施洗約翰", enName: "John the Baptist", title: "曠野的呼聲", enTitle: "Voice in the Wilderness",
-    ldr: 86, war: 84, int: 88, fai: 99, cha: 92,
+    ldr: 86, war: 84, int: 88, fai: 99, cha: 92, portraitImg: wikiThumb("DoreJohntheBaptistPreachingintheWilderness.jpg"),
     ref: "約翰福音 1:29", enRef: "John 1:29",
     quote: "看哪，神的羔羊，除去世人罪孽的！", enQuote: "Look, the Lamb of God, who takes away the sin of the world!",
     duelCry: "「祂必興旺，我必衰微！」", duelCryEn: "\"He must become greater; I must become less!\"",
@@ -557,7 +557,7 @@ const BIBLICAL_HEROES = {
   },
   stephen: {
     id: "stephen", name: "司提反", enName: "Stephen", title: "滿得恩惠能力的執事", enTitle: "First Martyr",
-    ldr: 84, war: 76, int: 94, fai: 99, cha: 95,
+    ldr: 84, war: 76, int: 94, fai: 99, cha: 95, portraitImg: wikiThumb("The Death of Stephen by Gustave Doré.jpg"),
     ref: "使徒行傳 7:55", enRef: "Acts 7:55",
     quote: "我看見天開了，人子站在神的右邊！", enQuote: "Look, I see heaven open and the Son of Man standing at the right hand of God!",
     duelCry: "「主啊，不要將這罪歸於他們！」", duelCryEn: "\"Lord, do not hold this sin against them!\"",
@@ -566,7 +566,7 @@ const BIBLICAL_HEROES = {
   },
   philip: {
     id: "philip", name: "傳福音者腓利", enName: "Philip the Evangelist", title: "曠野解經傳道執事", enTitle: "Evangelist Philip",
-    ldr: 84, war: 75, int: 91, fai: 95, cha: 93,
+    ldr: 84, war: 75, int: 91, fai: 95, cha: 93, portraitImg: wikiThumb("DoreStPaulPreachingtotheThessalonians.jpg"),
     ref: "使徒行傳 8:35", enRef: "Acts 8:35",
     quote: "腓利就開口從這經上起，對他傳講耶穌。", enQuote: "Philip began with that very passage of Scripture and told him the good news about Jesus.",
     duelCry: "「看哪，這裡有水，有什麼妨礙呢？」", duelCryEn: "\"Look, here is water. What can stand in the way?\"",
@@ -584,7 +584,7 @@ const BIBLICAL_HEROES = {
   },
   john: {
     id: "john", name: "使徒約翰", enName: "Apostle John", title: "主所愛的門徒 · 啟示先見", enTitle: "Beloved Disciple",
-    ldr: 90, war: 78, int: 97, fai: 99, cha: 98,
+    ldr: 90, war: 78, int: 97, fai: 99, cha: 98, portraitImg: wikiThumb("Gustave Doré - St. John's vision of death.jpg"),
     ref: "啟示錄 21:4", enRef: "Revelation 21:4",
     quote: "神要擦去他們一切的眼淚；不再有死亡。", enQuote: "He will wipe every tear from their eyes. There will be no more death.",
     duelCry: "「看哪，神的帳幕在人間！我必快來！」", duelCryEn: "\"Look! God's dwelling place is now among the people!\"",
