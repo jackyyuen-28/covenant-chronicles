@@ -24,6 +24,8 @@ let userStats = {
   chronicleOtWon: [],
   chronicleNtWon: [],
   chronicleUnlocks: [],
+  equippedUnitUnlock: "auto",
+  stageStars: {},
   foilCards: {}
 };
 
@@ -52,6 +54,8 @@ function loadUserStats() {
       if (!Array.isArray(userStats.chronicleOtWon)) userStats.chronicleOtWon = [];
       if (!Array.isArray(userStats.chronicleNtWon)) userStats.chronicleNtWon = [];
       if (!Array.isArray(userStats.chronicleUnlocks)) userStats.chronicleUnlocks = [];
+      if (!userStats.equippedUnitUnlock) userStats.equippedUnitUnlock = "auto";
+      if (!userStats.stageStars || typeof userStats.stageStars !== "object") userStats.stageStars = {};
       if (!userStats.foilCards || typeof userStats.foilCards !== "object") userStats.foilCards = {};
       if (typeof userStats.covenantScore !== "number") userStats.covenantScore = 0;
       if (typeof userStats.totalScoreEarned !== "number") userStats.totalScoreEarned = 0;
@@ -580,6 +584,7 @@ function getEffectiveMov(st, p) {
   if (p.side === "player") {
     mov += getRelicBonuses().movFlat + (st?.blessingMod?.mov || 0);
     if (st?.battle?.stageRule?.id === "deep_waters" && def.domain === "water") mov += 1;
+    if (st?.battle?.stageRule?.id === "jordan_vanguard" && ["b", "=", "l"].includes(terrAt(st, p.r, p.c))) mov += 1;
     if (hasUnlock("u_ab_swift", st)) mov += 1;
   }
   return mov;
@@ -831,6 +836,10 @@ function renderWorldMapPins() {
     const subEn = langMode === "bi" ? `<div class="bl-en">${b.nameEn} · ${b.enRef}</div>` : "";
     const realmTag = CELESTIAL_IDS.has(b.id) ? "✨ " : "";
     const statusIcon = locked ? "🔒 " : (won ? "✅ " : "");
+    const mastery = userStats.stageStars?.[b.id] || 0;
+    const starsHtml = mastery > 0
+      ? `<span class="bl-stars" style="color:#ffe688" title="Mastery ${mastery}/3">${"★".repeat(mastery)}${"☆".repeat(3 - mastery)}</span>`
+      : `<span class="bl-stars" title="Difficulty">${"◆".repeat(b.difficulty)}</span>`;
     return `<button class="bl-item ${locked ? "locked" : ""}" data-id="${b.id}">
       <span class="bl-idx">#${String(b.id).padStart(3, "0")}</span>
       <div class="bl-main">
@@ -838,7 +847,7 @@ function renderWorldMapPins() {
         ${subEn}
         <div class="bl-meta">👑 ${T(hero.name, hero.enName)} vs ${T(b.foeZh, b.foeEn)}</div>
       </div>
-      <span class="bl-stars">${"★".repeat(b.difficulty)}</span>
+      ${starsHtml}
     </button>`;
   }).join("");
 
@@ -1200,15 +1209,20 @@ function startBattle(battle) {
   }
   for (const u of bCopy.ai) state.board[u.r][u.c] = spawnUnit(u, "ai", selectedDifficulty, rb);
 
-  // 正傳積分殿堂：部署解鎖的特殊增援兵種
+  // 正傳積分殿堂：3 選 1 精英增援部署（避免數值膨脹；選擇「無增援」可享 +50% 積分獎勵！）
+  state.noReinforceBonus = false;
   if (state.playMode !== "sandbox") {
-    const bonusTypes = [];
-    if (hasUnlock("u_unit_chariot", state)) bonusTypes.push("armoredtrain");
-    if (hasUnlock("u_unit_seraph", state)) bonusTypes.push("kamikaze");
-    if (hasUnlock("u_unit_pillar", state)) bonusTypes.push("bomber");
-    const king = findKing(state, "player");
-    if (king && bonusTypes.length) {
-      for (const bt of bonusTypes) {
+    const unitMap = { u_unit_chariot: "armoredtrain", u_unit_seraph: "kamikaze", u_unit_pillar: "bomber" };
+    const ownedUnits = Object.keys(unitMap).filter(uid => hasUnlock(uid, state));
+    const choice = userStats.equippedUnitUnlock || "auto";
+    if (choice === "none") {
+      state.noReinforceBonus = true;
+      addLog(`🏅 ${T("已啟用「無增援挑戰」：本關正傳結算額外獲得 +50% 聖約積分！", "No-Reinforcement Challenge active: +50% Score bonus!")}`, "good");
+    } else if (ownedUnits.length) {
+      const picked = ownedUnits.includes(choice) ? choice : ownedUnits[0];
+      const bt = unitMap[picked];
+      const king = findKing(state, "player");
+      if (king && bt) {
         let placed = false;
         for (const [dr, dc] of [[-1,0],[0,-1],[0,1],[1,0],[-1,-1],[-1,1],[1,-1],[1,1],[-2,0],[0,-2],[0,2]]) {
           const nr = king.r + dr, nc = king.c + dc;
@@ -1218,7 +1232,7 @@ function startBattle(battle) {
             break;
           }
         }
-        if (placed) addLog(`⭐ ${T(`積分殿堂增援【${PIECE_DEFS[bt].name}】已進駐陣前！`, `Score Reinforcement [${PIECE_DEFS[bt].en}] deployed!`)}`, "good");
+        if (placed) addLog(`⭐ ${T(`積分殿堂增援（3選1）【${PIECE_DEFS[bt].name}】已進駐陣前！`, `Reinforcement [${PIECE_DEFS[bt].en}] deployed!`)}`, "good");
       }
     }
   }
@@ -1583,7 +1597,8 @@ function calcDamage(st, att, defUnit, mult = 1.0, ignoreDefPct = 0, rollCrit = t
 
   const flankers = findFlankingAllies(st, att, defUnit);
   const hasCombo = flankers.length > 0;
-  if (hasCombo) rawAtk *= (1.25 + (rb.comboPct || 0) + (att.side === "player" ? (st.blessingMod?.combo || 0) : 0));
+  const baseCombo = (st.battle?.stageRule?.id === "gospel_haste" && att.side === "player") ? 1.45 : 1.25;
+  if (hasCombo) rawAtk *= (baseCombo + (rb.comboPct || 0) + (att.side === "player" ? (st.blessingMod?.combo || 0) : 0));
 
   const defTerrChar = terrAt(st, defUnit.r, defUnit.c);
   const tDef = TERRAIN[defTerrChar]?.def || 0;
@@ -2160,6 +2175,44 @@ async function runAiTurn() {
   const aiUnits = piecesOf(st, "ai");
   const pUnits = piecesOf(st, "player");
   const pKing = findKing(st, "player");
+  const aKing = findKing(st, "ai");
+
+  // 第 3 回合：敵方頭目施放預告威嚇技（Boss Decree）
+  if (st.turnNum === 3 && aKing && !st.bossDecreeUsed) {
+    st.bossDecreeUsed = true;
+    const bossTitle = aKing.foeName || T(st.battle.foeZh, st.battle.foeEn);
+    for (const e of aiUnits) {
+      if (manhattan(e.r, e.c, aKing.r, aKing.c) <= 1) {
+        e.entrenched = true;
+        VFX.addRing(e.r, e.c, "#ff7878", 30);
+      }
+    }
+    for (const p of pUnits) {
+      if (manhattan(p.r, p.c, aKing.r, aKing.c) <= 3) p.morale = Math.max(20, p.morale - 12);
+    }
+    BiblicalAudio.playShofar();
+    VFX.addRing(aKing.r, aKing.c, "#ff5555", 64);
+    showCutIn(`⚔️ ${T("敵帥號令 · Boss Decree", "Boss Decree")}`, T(`「${bossTitle}」凝結護盾並震懾周圍士氣！`, `"${bossTitle}" shields royal guards & shakes morale!`), "assets/cover-art.jpg");
+    addLog(`⚠️ ${T(`【敵帥號令】「${bossTitle}」為相鄰親衛施加護盾並令鄰近我軍士氣 -12！`, `[Boss Decree] "${bossTitle}" shielded royal guards & dropped morale -12!`)}`, "warn");
+  }
+
+  // 防守關第 3 回合：小股增援從敵營側翼入場，強化守城緊張感
+  if (st.battle.objective?.kind === "defend" && st.turnNum === 3 && !st.defendWaveSpawned && aKing) {
+    st.defendWaveSpawned = true;
+    const isNaval = PIECE_DEFS[aKing.type]?.domain === "water";
+    const rType = isNaval ? "destroyer" : "commando";
+    for (const [dr, dc] of [[0,-1],[0,1],[1,0],[-1,0],[1,-1],[1,1],[0,-2],[0,2]]) {
+      const nr = aKing.r + dr, nc = aKing.c + dc;
+      if (inBounds(st, nr, nc) && !st.board[nr][nc] && canStand(PIECE_DEFS[rType], terrAt(st, nr, nc))) {
+        const reinf = spawnUnit(P(rType, nr, nc), "ai", selectedDifficulty, getRelicBonuses());
+        st.board[nr][nc] = reinf;
+        aiUnits.push(reinf);
+        VFX.addRing(nr, nc, "#ff6666", 38);
+        addLog(`🚨 ${T(`【敵軍增援】1 隊敵方「${PIECE_DEFS[rType].name}」抵達戰場！`, `[Enemy Wave] Reinforcing ${PIECE_DEFS[rType].en} arrived!`)}`, "warn");
+        break;
+      }
+    }
+  }
 
   for (const ai of aiUnits) {
     if (st.over || ai.hp <= 0) continue;
@@ -2187,13 +2240,22 @@ async function runAiTurn() {
             const fd = manhattan(m.r, m.c, fr, fc);
             if (fd <= 2) sc += (3 - fd) * 24;
           }
-          // 若移動後可攻擊到玩家，高分加權
+          // 若移動後可攻擊到玩家，高分加權（優先針對無盾、遠程脆皮與殘血）
           const rng = PIECE_DEFS[ai.type].rng;
           for (const pu of pUnits) {
             if (pu.hp > 0 && manhattan(m.r, m.c, pu.r, pu.c) <= rng) {
-              sc += 65 + (1 - pu.hp / pu.maxHp) * 35;
+              const frailBonus = PIECE_DEFS[pu.type].rng > 1 ? 22 : 0;
+              const unshieldBonus = !pu.entrenched ? 18 : -10;
+              sc += 65 + (1 - pu.hp / pu.maxHp) * 40 + frailBonus + unshieldBonus;
+            }
+            // 主動尋求與其他敵軍形成夾擊（+35）
+            if (pu.hp > 0 && manhattan(m.r, m.c, pu.r, pu.c) === 1) {
+              const hasAllyAdj = aiUnits.some(o => o !== ai && o.hp > 0 && manhattan(o.r, o.c, pu.r, pu.c) === 1);
+              if (hasAllyAdj) sc += 35;
             }
           }
+          // 受傷敵軍積極退往治療地形
+          if (ai.hp < ai.maxHp * 0.45 && t?.heal) sc += 45;
           sc += Math.random() * 6;
           if (sc > bestScore) { bestScore = sc; bestMove = m; }
         }
@@ -2211,7 +2273,12 @@ async function runAiTurn() {
     }
 
     if (targets.length && !PIECE_DEFS[ai.type].noAttack) {
-      targets.sort((a, b) => st.board[a.r][a.c].hp - st.board[b.r][b.c].hp);
+      // 智慧集火：優先挑可擊殺/無盾/遠程單位
+      targets.sort((a, b) => {
+        const ua = st.board[a.r][a.c], ub = st.board[b.r][b.c];
+        const scoreU = u => u.hp + (u.entrenched ? 40 : 0) - (PIECE_DEFS[u.type].rng > 1 ? 25 : 0);
+        return scoreU(ua) - scoreU(ub);
+      });
       const tgt = targets[0];
       const defTarget = st.board[tgt.r][tgt.c];
       if (defTarget) {
@@ -2262,6 +2329,9 @@ async function runAiTurn() {
       heal += 18;
       if (["H","B","a","c"].includes(terrAt(st, u.r, u.c))) u.entrenched = true;
     }
+    if (st.battle?.stageRule?.id === "watchtower_bastion" && ["c", "t", "H", "h"].includes(terrAt(st, u.r, u.c))) {
+      u.entrenched = true;
+    }
     if (heal > 0 && u.hp < u.maxHp) {
       u.hp = Math.min(u.maxHp, u.hp + heal);
       VFX.addText(u.r, u.c, `+${heal}`, "#72f59a", 12);
@@ -2291,6 +2361,10 @@ async function runAiTurn() {
     st.faith = Math.min(10, st.faith + 2);
     BiblicalAudio.playHarpChord([293.66, 369.99, 440, 587.33], 0.08);
     addLog(`🕯️ 【第七日 · 聖安息日】+2 信心，全軍回血 +18 HP！`, "good");
+  }
+
+  if (st.turnNum === 2 && !st.bossDecreeUsed && findKing(st, "ai")) {
+    addLog(`🔔 ${T("預警：敵軍主帥將於第 3 回合發動【敵帥號令】（為鄰近敵軍補盾並降低士氣），請先搶攻或拉開距離！", "Telegraph: Enemy Boss prepares its Decree on Turn 3 — brace or strike now!")}`, "warn");
   }
 
   st.busy = false;
@@ -2411,12 +2485,22 @@ function endGame(isWin, reason) {
     const firstModeWin = !listTarget.includes(b.id);
     if (firstModeWin) listTarget.push(b.id);
 
-    // 計算正傳模式分數與閃卡稀有度
+    // 計算正傳模式分數、三星精通與閃卡稀有度
     const diffMult = selectedDifficulty === 3 ? 1.75 : (selectedDifficulty === 2 ? 1.35 : 1.0);
+    const noReinfMult = state.noReinforceBonus ? 1.5 : 1.0;
     const speedBonus = Math.max(0, (12 - state.turnNum) * 14);
     const survBonus = piecesOf(state, "player").length * 15;
-    const rawScore = 100 + (firstModeWin ? 60 : 0) + speedBonus + survBonus;
-    const earnedScore = Math.round(rawScore * diffMult);
+    const pKingNow = findKing(state, "player");
+    const star2 = (state.captured.ai.length === 0) || (pKingNow && pKingNow.hp >= pKingNow.maxHp * 0.7);
+    const swiftTarget = (b.id === 120 || b.objective?.kind === "defend") ? 9 : 6;
+    const star3 = (state.turnNum <= swiftTarget) || !!state.heroSkillUsed || !!state.duelUsed;
+    const earnedStars = 1 + (star2 ? 1 : 0) + (star3 ? 1 : 0);
+    const prevStars = userStats.stageStars?.[b.id] || 0;
+    const newStars = Math.max(0, earnedStars - prevStars);
+    userStats.stageStars[b.id] = Math.max(prevStars, earnedStars);
+    const starBonus = newStars * 30;
+    const rawScore = 100 + (firstModeWin ? 60 : 0) + speedBonus + survBonus + starBonus;
+    const earnedScore = Math.round(rawScore * diffMult * noReinfMult);
     userStats.covenantScore = (userStats.covenantScore || 0) + earnedScore;
     userStats.totalScoreEarned = (userStats.totalScoreEarned || 0) + earnedScore;
 
@@ -2438,7 +2522,8 @@ function endGame(isWin, reason) {
     renderWorldMapPins();
 
     resNote = `<div style="margin:6px 0;padding:8px 12px;border-radius:6px;background:rgba(130,100,255,0.16);border:1px solid #7f63bd;color:#ffe688;font-size:12px;line-height:1.55">
-      ⭐ ${T("正傳得分", "Chronicle Score")}: <b>+${earnedScore}</b>（${T("累計可用積分", "Balance")}: ${userStats.covenantScore}）<br>
+      🏆 ${T("精通評級", "Mastery")}: <b style="color:#ffe688">${"★".repeat(earnedStars)}${"☆".repeat(3 - earnedStars)}</b>（${T("最高紀錄", "Best")} ${userStats.stageStars[b.id]}/3）${newStars ? ` <span style="color:#72f59a">+${starBonus}⭐</span>` : ""}<br>
+      ⭐ ${T("正傳得分", "Chronicle Score")}: <b>+${earnedScore}</b>${state.noReinforceBonus ? ` <span style="color:#8ee5ff">(×1.5 ${T("無增援挑戰", "No-Reinf")})</span>` : ""}（${T("累計可用積分", "Balance")}: ${userStats.covenantScore}）<br>
       🏛️ ${T("天國聖城資源", "Heaven")}: ✨+${gGain} ${T("榮耀", "Glory")} · 💎+${sGain} ${T("寶石", "Gemstone")} · 🌿+${fGain} ${T("生命果", "Fruit")}`;
     const nxtRelic = RELICS.find(r => userStats.wonIds.length < r.need);
     if (nxtRelic) {
@@ -3358,10 +3443,25 @@ function exportWitnessCard(battle) {
 /* ============ 18. 正傳積分殿堂與免版權聖經閃卡冊 ============ */
 function showScoreShopModal() {
   BiblicalAudio.playMiracleChime();
-  const catNames = { fx: T("✨ 視覺特效", "FX"), unit: T("🐎 特殊兵種增援", "Units"), ability: T("🛡️ 戰役特殊能力", "Abilities") };
+  const catNames = { fx: T("✨ 視覺特效", "FX"), unit: T("🐎 特殊兵種增援（3選1出戰）", "Units (Pick 1)"), ability: T("🛡️ 戰役特殊能力", "Abilities") };
+  const ownedUnitIds = (typeof CHRONICLE_UNLOCKS !== "undefined" ? CHRONICLE_UNLOCKS : []).filter(x => x.cat === "unit" && userStats.chronicleUnlocks.includes(x.id)).map(x => x.id);
+  const activeUnit = userStats.equippedUnitUnlock === "none" ? "none"
+    : (ownedUnitIds.includes(userStats.equippedUnitUnlock) ? userStats.equippedUnitUnlock : (ownedUnitIds[0] || "none"));
+
   const items = (typeof CHRONICLE_UNLOCKS !== "undefined" ? CHRONICLE_UNLOCKS : []).map(u => {
     const owned = userStats.chronicleUnlocks.includes(u.id);
     const canAfford = (userStats.covenantScore || 0) >= u.cost;
+    const isEquipped = owned && u.cat === "unit" && activeUnit === u.id;
+    let actionHtml = "";
+    if (!owned) {
+      actionHtml = `<button class="btn sm unlock-buy-btn" data-uid="${u.id}" ${canAfford ? "" : "disabled"}>${canAfford ? T("兌換解鎖", "Unlock") : T("積分不足", "Need Pts")}</button>`;
+    } else if (u.cat === "unit") {
+      actionHtml = isEquipped
+        ? `<span style="color:#72f59a;font-weight:800;font-size:12px">⚔️ ${T("目前出戰中", "Equipped")}</span>`
+        : `<button class="btn ghost sm unlock-equip-btn" data-uid="${u.id}">${T("選為出戰", "Equip")}</button>`;
+    } else {
+      actionHtml = `<span style="color:#72f59a;font-weight:800;font-size:12px">✅ ${T("已永久生效", "Active")}</span>`;
+    }
     return `<div class="unlock-card ${owned ? "owned" : ""}">
       <div>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
@@ -3372,16 +3472,20 @@ function showScoreShopModal() {
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
         <span style="color:#ffe180;font-weight:800;font-size:12px">⭐ ${u.cost} ${T("積分", "Pts")}</span>
-        ${owned
-          ? `<span style="color:#72f59a;font-weight:800;font-size:12px">✅ ${T("已永久解鎖", "Unlocked")}</span>`
-          : `<button class="btn sm unlock-buy-btn" data-uid="${u.id}" ${canAfford ? "" : "disabled"}>${canAfford ? T("兌換解鎖", "Unlock") : T("積分不足", "Need Pts")}</button>`}
+        ${actionHtml}
       </div>
     </div>`;
   }).join("");
 
+  const noReinfBar = `<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:8px 0;padding:8px 12px;border-radius:6px;background:rgba(30,45,62,0.55);border:1px solid #4997bd;font-size:12px">
+    <span>🏅 ${T("平衡挑戰：增援兵種為「3 選 1 出戰」；選擇「無增援」通關可額外獲得 <b>+50% 聖約積分</b>！", "Pick 1 reinforcement unit per battle, or disable for <b>+50% Score</b>!")}</span>
+    <button class="btn ${activeUnit === "none" ? "" : "ghost"} sm unlock-equip-btn" data-uid="none">${activeUnit === "none" ? `✅ ${T("無增援挑戰中 (+50%)", "No-Reinf Active (+50%)")}` : T("啟用無增援挑戰", "No-Reinf Challenge")}</button>
+  </div>`;
+
   openModal(`
     <h2>⭐ ${T("正傳積分殿堂 · 特殊能力/兵種/特效解鎖", "Chronicle Score Sanctuary")}</h2>
     <p style="font-size:12.5px;color:#ffe180">${T(`目前可用聖約積分：`, `Available Score: `)}<b style="font-size:16px">${userStats.covenantScore || 0}</b> ｜ ${T("僅於「舊約正傳 / 新約正傳」通關獲得積分並生效！", "Earned & active in OT / NT Chronicle Modes.")}</p>
+    ${noReinfBar}
     <div class="unlock-grid">${items}</div>
   `, [{ label: T("關閉", "Close"), onClick: closeModal }], true);
 
@@ -3392,9 +3496,21 @@ function showScoreShopModal() {
       if (!item || userStats.chronicleUnlocks.includes(uid) || userStats.covenantScore < item.cost) return;
       userStats.covenantScore -= item.cost;
       userStats.chronicleUnlocks.push(uid);
+      if (item.cat === "unit" && (!userStats.equippedUnitUnlock || userStats.equippedUnitUnlock === "auto")) {
+        userStats.equippedUnitUnlock = uid;
+      }
       saveUserStats();
       updateTopRankPill();
       BiblicalAudio.playLevelUp();
+      showScoreShopModal();
+    });
+  });
+
+  document.querySelectorAll(".unlock-equip-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      userStats.equippedUnitUnlock = btn.dataset.uid;
+      saveUserStats();
+      BiblicalAudio.playHarpNote(659.25, 0.25, 0, 0.08);
       showScoreShopModal();
     });
   });

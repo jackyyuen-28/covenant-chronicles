@@ -12,9 +12,9 @@ const STAGE_RULES = {
   celestial_wings:  { id: "celestial_wings",  icon: "🕊️", nameZh: "天軍翼騎庇護", nameEn: "Seraphic Canopy",    descZh: "所有飛翼/天光單位開局自動披戴神聖護盾 🛡️。",   enDesc: "Airborne units start with Divine Shield 🛡️." },
   desert_endurance: { id: "desert_endurance", icon: "🌴", nameZh: "以琳甘泉滋潤", nameEn: "Elim Oasis Grace",   descZh: "綠洲(s)與城邑(c)對我方部隊額外回復 +10 HP！", enDesc: "Oasis(s) & City(c) heal an extra +10 HP." },
   praise_resonance: { id: "praise_resonance", icon: "🎵", nameZh: "讚美神蹟迴響", nameEn: "Praise Resonance",   descZh: "我方所有神蹟施放後，全軍士氣立即補滿至 100！", enDesc: "Casting any Miracle restores all allies to 100 Morale!" },
-  watchtower_bastion:{ id: "watchtower_bastion", icon: "🛡️", nameZh: "守望城垛堅壁", nameEn: "Watchtower Bastion", descZh: "我方守城或駐紮城邑(c)/聖所(H)開局全軍穩健布防！", enDesc: "Stalwart sanctuary defense reinforces your front line." },
-  jordan_vanguard:  { id: "jordan_vanguard",  icon: "🌊", nameZh: "抬櫃踏水先鋒", nameEn: "Jordan Vanguard",    descZh: "我方跨越淺灘渡口(b)與大道(=)勢如破竹，士氣昂揚！", enDesc: "Swift advance across fords(b) and roads(=)." },
-  gospel_haste:     { id: "gospel_haste",     icon: "📯", nameZh: "佳美腳蹤疾馳", nameEn: "Gospel Haste",       descZh: "我方部隊前線會合靈活，側翼夾擊傷害更高！", enDesc: "Inspired flank maneuvers and rapid rally." },
+  watchtower_bastion:{ id: "watchtower_bastion", icon: "🛡️", nameZh: "守望城垛堅壁", nameEn: "Watchtower Bastion", descZh: "我方駐紮城邑(c)/石牆(t)/聖所(H)/樓閣(h)每回合自動補回神聖護盾！", enDesc: "Allies on City/Wall/Sanctuary/Shelter auto-regain Divine Shield each turn!" },
+  jordan_vanguard:  { id: "jordan_vanguard",  icon: "🌊", nameZh: "抬櫃踏水先鋒", nameEn: "Jordan Vanguard",    descZh: "我方部隊位於淺灘渡口(b)或大道(=/l)時移動力 +1！", enDesc: "Player units starting on Ford(b) or Road(=/l) gain +1 MOV!" },
+  gospel_haste:     { id: "gospel_haste",     icon: "📯", nameZh: "佳美腳蹤疾馳", nameEn: "Gospel Haste",       descZh: "我方發動側翼夾擊時，連攜傷害由 +25% 提升至 +45%！", enDesc: "Flanking combo bonus boosted from +25% to +45%!" },
   standard_trial:   { id: "standard_trial",   icon: "📜", nameZh: "聖約試煉正陣", nameEn: "Covenant Trial",     descZh: "全體我方單位於聖所(H)旁防禦 +15%，穩步克敵。", enDesc: "+15% DEF aura boosted when holding Sanctuary." }
 };
 
@@ -137,7 +137,7 @@ const SIGNATURE_MAPS = {
     ],
     pDir: [0, 1], aDir: [0, -1], targetEdge: "east",
     p: [P("hq",4,0,"moses"), P("bomber",3,1), P("td",5,1), P("tank",2,1), P("katyusha",6,1), P("commando",3,2), P("infantry",4,2), P("infantry",5,2), P("fighter",1,1)],
-    a: [P("hq",4,9), P("armoredtrain",3,8), P("armoredtrain",5,8), P("tank",2,8), P("tank",6,8), P("artillery",1,8), P("artillery",7,8), P("commando",4,7), P("sub",1,5)]
+    a: [P("hq",4,9), P("armoredtrain",3,8), P("infantry",5,8), P("tank",2,8), P("tank",6,8), P("artillery",1,8), P("artillery",7,8), P("commando",4,7), P("sub",1,5)]
   },
   15: {
     rows: 9, cols: 9,
@@ -957,7 +957,7 @@ function generateAllBattles() {
       id, theater, ref, enRef, nameZh, nameEn, mapX, mapY, kind, heroId, theme,
       quoteZh, quoteEn, foeZh, foeEn,
       formationZh: mapData.fZh, formationEn: mapData.fEn,
-      difficulty: [13, 22, 38, 45, 50, 87, 120].includes(id) ? 3 : ((id <= 18 || (id >= 61 && id <= 72)) ? 1 : 2),
+      difficulty: [22, 38, 45, 87, 120].includes(id) ? 3 : ((id <= 18 || (id >= 61 && id <= 72)) ? 1 : 2),
       rows: mapData.rows, cols: mapData.cols,
       terrain: mapData.terrain,
       player: mapData.player,
