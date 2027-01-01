@@ -1300,7 +1300,10 @@ function buildBoard() {
   const st = state;
   if (!st) return;
   const boardEl = document.getElementById("board");
-  const sq = Math.min(64, Math.floor((window.innerHeight - 225) / st.rows));
+  const isMobile = window.innerWidth <= 960;
+  const availW = Math.max(240, window.innerWidth - (isMobile ? 42 : 430));
+  const availH = Math.max(240, window.innerHeight - (isMobile ? 210 : 225));
+  const sq = Math.max(26, Math.min(64, Math.floor(Math.min(availW / st.cols, availH / st.rows))));
   boardEl.style.setProperty("--sq", sq + "px");
   boardEl.style.gridTemplateColumns = `repeat(${st.cols}, var(--sq))`;
   boardEl.classList.toggle("dense-board", st.cols >= 11 || st.rows >= 11);
@@ -2931,6 +2934,7 @@ function initEvents() {
 
     let dragStart = null;
     vp.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch") return; // 觸控交由下方支援雙指縮放的 touch 事件處理
       if (e.button !== 0) return;
       isMapDragging = true;
       mapDragMoved = false;
@@ -2951,6 +2955,60 @@ function initEvents() {
       isMapDragging = false;
       setTimeout(() => { mapDragMoved = false; }, 30);
     });
+
+    // 手機單指拖曳 & 雙指捏合縮放 (Pinch-to-Zoom)
+    let touchDrag = null;
+    let pinchPrevDist = null;
+    const touchDist = (t1, t2) => Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
+    vp.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 1) {
+        mapDragMoved = false;
+        pinchPrevDist = null;
+        touchDrag = { x: e.touches[0].clientX, y: e.touches[0].clientY, vx: mapView.x, vy: mapView.y };
+      } else if (e.touches.length === 2) {
+        touchDrag = null;
+        mapDragMoved = true;
+        pinchPrevDist = touchDist(e.touches[0], e.touches[1]);
+      }
+    }, { passive: true });
+    vp.addEventListener("touchmove", (e) => {
+      const rect = svgMap.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      if (e.touches.length === 1 && touchDrag) {
+        const dx = e.touches[0].clientX - touchDrag.x;
+        const dy = e.touches[0].clientY - touchDrag.y;
+        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) mapDragMoved = true;
+        mapView.x = touchDrag.vx - (dx / rect.width) * mapView.w;
+        mapView.y = touchDrag.vy - (dy / rect.height) * mapView.h;
+        applyMapViewBox();
+      } else if (e.touches.length === 2 && pinchPrevDist) {
+        e.preventDefault();
+        const curDist = touchDist(e.touches[0], e.touches[1]);
+        const factor = curDist / Math.max(10, pinchPrevDist);
+        pinchPrevDist = curDist;
+        const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const fx = Math.max(0, Math.min(1, (cx - rect.left) / rect.width));
+        const fy = Math.max(0, Math.min(1, (cy - rect.top) / rect.height));
+        zoomMap(factor, mapView.x + fx * mapView.w, mapView.y + fy * mapView.h);
+      }
+    }, { passive: false });
+    vp.addEventListener("touchend", () => {
+      touchDrag = null;
+      pinchPrevDist = null;
+      setTimeout(() => { mapDragMoved = false; }, 60);
+    }, { passive: true });
+
+    // 裝置旋轉或視窗尺寸改變時自動重算棋盤格大小
+    let _resizeTimer = null;
+    const onViewportResize = () => {
+      clearTimeout(_resizeTimer);
+      _resizeTimer = setTimeout(() => {
+        if (state && !document.getElementById("screen-game").classList.contains("hidden")) buildBoard();
+      }, 150);
+    };
+    window.addEventListener("resize", onViewportResize);
+    window.addEventListener("orientationchange", onViewportResize);
   }
 
   document.getElementById("btn-brief-back").addEventListener("click", () => {
